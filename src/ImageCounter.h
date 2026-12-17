@@ -265,8 +265,15 @@ public:
     using DetectionCallback = std::function<void(const DetectionResult&, int counter)>;
     void setDetectionCallback(DetectionCallback callback);
 
+    // Source d'images de remplacement pour les tests : quand elle est definie, le
+    // thread de scan l'appelle a la place de la capture de la fenetre cible
+    // (qui n'a alors plus besoin d'exister).
+    using FrameSource = std::function<cv::Mat()>;
+    void setFrameSource(FrameSource source);
+
 private:
     void scanThread();
+    void sleepWhileScanning(int ms);
     cv::Mat hwndToMat(HWND hwnd);
     cv::Mat hwndToMat(HWND hwnd, const CaptureRegion& region);
 
@@ -282,7 +289,9 @@ private:
     mutable std::mutex m_mutex;
 
     ULONGLONG m_lastDetectionTime = 0;
+    bool m_hasDetected = false;   // faux tant qu'aucune detection : le cooldown ne s'applique pas a la premiere
     DetectionCallback m_callback;
+    FrameSource m_frameSource;
 };
 
 // Callback étendu qui reçoit aussi le score même sans détection

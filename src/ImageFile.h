@@ -29,7 +29,12 @@ inline bool write(const std::wstring& path, const cv::Mat& image) {
     if (image.empty()) return false;
     size_t dot = path.rfind(L'.');
     if (dot == std::wstring::npos) return false;
-    std::string ext(path.begin() + dot, path.end());   // extension ASCII
+    // Extension (".png"...) : seuls les caracteres ASCII sont acceptes
+    std::string ext;
+    for (size_t i = dot; i < path.size(); ++i) {
+        if (path[i] > 127) return false;
+        ext += static_cast<char>(path[i]);
+    }
     try {
         std::vector<uchar> bytes;
         if (!cv::imencode(ext, image, bytes)) return false;

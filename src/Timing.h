@@ -76,4 +76,16 @@ inline bool cooldownElapsed(ULONGLONG now, ULONGLONG lastDetection, int cooldown
     return now - lastDetection >= static_cast<ULONGLONG>(cooldownMs);
 }
 
+// Apres plusieurs echecs de suite (fenetre fermee, capture vide), le scan ralentit
+// pour ne pas saturer le processeur ni le journal.
+constexpr int kMaxConsecutiveFailures = 10;
+constexpr int kFailureBackoffMs = 500;
+
+// Attente avant le prochain scan : l'intervalle choisi, ou le ralentissement
+// si les echecs se repetent.
+inline int scanDelayMs(int consecutiveFailures, int scanIntervalMs) {
+    if (consecutiveFailures >= kMaxConsecutiveFailures) return kFailureBackoffMs;
+    return scanIntervalMs > 0 ? scanIntervalMs : 1;
+}
+
 } // namespace Timing

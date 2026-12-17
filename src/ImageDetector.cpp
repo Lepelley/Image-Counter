@@ -461,36 +461,51 @@ bool ImageDetector::isScanning() const {
     return m_scanning;
 }
 
+void ImageDetector::sleepWhileScanning(int ms) {
+    // Attente par tranches : stopScanning() n'attend pas la fin d'un long intervalle
+    const int slice = 50;
+    while (ms > 0 && m_scanning) {
+        int step = ms < slice ? ms : slice;
+        std::this_thread::sleep_for(std::chrono::milliseconds(step));
+        ms -= step;
+    }
+}
+
 void ImageDetector::scanThread() {
     int consecutiveFailures = 0;
-    const int MAX_FAILURES = 10;
     
     LOG("[scanThread] Thread started");
     
     while (m_scanning) {
-        // Vérifier que la fenêtre cible est toujours valide
+        // Copie coherente des reglages au debut de chaque tour : ils peuvent etre
+        // modifies depuis l'interface pendant que le scan tourne
+        DetectionConfig config;
+        DetectionCallback callback;
+        FrameSource frameSource;
         HWND target = nullptr;
         {
             std::lock_guard<std::mutex> lock(m_mutex);
+            config = m_config;
+            callback = m_callback;
+            frameSource = m_frameSource;
             target = m_targetWindow;
         }
         
-        if (!target || !IsWindow(target)) {
+        cv::Mat capture;
+        if (frameSource) {
+            capture = frameSource();
+        } else if (target && IsWindow(target)) {
+            capture = captureRegion();
+        } else {
             consecutiveFailures++;
-            if (consecutiveFailures == 1 || consecutiveFailures == MAX_FAILURES) {
+            if (consecutiveFailures == 1 || consecutiveFailures == Timing::kMaxConsecutiveFailures) {
                 char buf[128];
                 snprintf(buf, sizeof(buf), "[scanThread] Target window invalid, failures=%d", consecutiveFailures);
                 LOG(buf);
             }
-            if (consecutiveFailures >= MAX_FAILURES) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(500));
-            } else {
-                std::this_thread::sleep_for(std::chrono::milliseconds(m_config.scanIntervalMs));
-            }
+            sleepWhileScanning(Timing::scanDelayMs(consecutiveFailures, config.scanIntervalMs));
             continue;
         }
-        
-        cv::Mat capture = captureRegion();
         
         if (!capture.empty()) {
             consecutiveFailures = 0;
@@ -503,15 +518,17 @@ void ImageDetector::scanThread() {
             if (result.found) {
                 ULONGLONG currentTime = GetTickCount64();
                 
-                // Vérifier le cooldown
-                if (Timing::cooldownElapsed(currentTime, m_lastDetectionTime, m_config.cooldownMs)) {
+                // La premiere detection n'est jamais retardee par le cooldown
+                if (!m_hasDetected || Timing::cooldownElapsed(currentTime, m_lastDetectionTime, config.cooldownMs)) {
+                    m_hasDetected = true;
                     m_lastDetectionTime = currentTime;
+                    
                     // Lecture-modification-ecriture atomique : un setCounter() de
                     // l'interface en meme temps ne peut plus etre ecrase
                     int expected = m_counter.load();
                     int newCounter;
                     do {
-                        newCounter = Counting::afterDetection(expected, m_config.counterStep);
+                        newCounter = Counting::afterDetection(expected, config.counterStep);
                     } while (!m_counter.compare_exchange_weak(expected, newCounter));
                     
                     char buf[128];
@@ -519,25 +536,21 @@ void ImageDetector::scanThread() {
                         newCounter, (int)(result.confidence * 100));
                     LOG(buf);
                     
-                    if (m_callback) {
-                        m_callback(result, newCounter);
+                    if (callback) {
+                        callback(result, newCounter);
                     }
                 }
             }
         } else {
             consecutiveFailures++;
-            if (consecutiveFailures == 1 || consecutiveFailures == MAX_FAILURES) {
+            if (consecutiveFailures == 1 || consecutiveFailures == Timing::kMaxConsecutiveFailures) {
                 char buf[128];
                 snprintf(buf, sizeof(buf), "[scanThread] Capture empty, failures=%d", consecutiveFailures);
                 LOG(buf);
             }
-            if (consecutiveFailures >= MAX_FAILURES) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(500));
-                continue;
-            }
         }
         
-        std::this_thread::sleep_for(std::chrono::milliseconds(m_config.scanIntervalMs));
+        sleepWhileScanning(Timing::scanDelayMs(consecutiveFailures, config.scanIntervalMs));
     }
     
     LOG("[scanThread] Thread exiting");
@@ -553,6 +566,11 @@ void ImageDetector::resetCounter() {
 
 void ImageDetector::setCounter(int value) {
     m_counter = value;
+}
+
+void ImageDetector::setFrameSource(FrameSource source) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_frameSource = std::move(source);
 }
 
 void ImageDetector::setDetectionCallback(DetectionCallback callback) {

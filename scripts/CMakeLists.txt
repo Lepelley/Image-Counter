@@ -13,6 +13,7 @@ set(TEST_SOURCES
     test_localization.cpp
     test_history_csv.cpp
     test_settings_file.cpp
+    test_scan.cpp
 )
 
 # Code de production teste (sans MainWindow ni WinMain)
@@ -77,6 +78,7 @@ add_test(NAME regressions    COMMAND ${TEST_TARGET} --filter=REGRESSION)
 add_test(NAME localisation   COMMAND ${TEST_TARGET} --filter=cles)
 add_test(NAME export_csv     COMMAND ${TEST_TARGET} --filter=csv)
 add_test(NAME reglages       COMMAND ${TEST_TARGET} --filter=reglages)
+add_test(NAME scan           COMMAND ${TEST_TARGET} --filter=scan_)
 add_test(NAME suite_complete COMMAND ${TEST_TARGET})
 
 set_tests_properties(regressions PROPERTIES TIMEOUT 180)
