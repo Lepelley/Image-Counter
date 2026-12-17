@@ -7,7 +7,14 @@
 
 namespace HistoryCsv {
 
-std::wstring escapeField(const std::wstring& field) {
+std::wstring escapeField(const std::wstring& rawField) {
+    // Un champ qui commence par = + - @ (ou tabulation / retour chariot) serait
+    // interprete comme une formule par Excel : on le neutralise avec une apostrophe.
+    std::wstring field = rawField;
+    if (!field.empty() && std::wstring(L"=+-@\t\r").find(field[0]) != std::wstring::npos) {
+        field.insert(field.begin(), L'\'');
+    }
+
     if (field.find_first_of(L";\"\r\n") == std::wstring::npos) {
         return field;
     }

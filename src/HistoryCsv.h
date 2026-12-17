@@ -16,7 +16,10 @@
 namespace HistoryCsv {
 
 // Entoure le champ de guillemets (et double ceux qu'il contient) s'il contient
-// un ';', un guillemet ou un saut de ligne. Sinon le champ est inchange.
+// un ';', un guillemet ou un saut de ligne.
+// Un champ qui commence par = + - @ (ou tabulation / retour chariot) recoit une
+// apostrophe devant, pour qu'Excel ne l'execute pas comme une formule.
+// Sinon le champ est inchange.
 std::wstring escapeField(const std::wstring& field);
 
 // Pourcentage entier d'un score entre 0 et 1, tronque comme dans l'interface

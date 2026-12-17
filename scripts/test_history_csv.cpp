@@ -98,6 +98,32 @@ TEST(csv_champ_avec_saut_de_ligne_est_entoure_de_guillemets) {
     CHECK(HistoryCsv::escapeField(L"a\r\nb") == L"\"a\r\nb\"");
 }
 
+// Injection de formule : Excel executerait un titre comme "=cmd|..." ou "-2+3".
+TEST(csv_champ_commencant_par_un_operateur_est_neutralise) {
+    CHECK(HistoryCsv::escapeField(L"=SUM(A1:A9)") == L"'=SUM(A1:A9)");
+    CHECK(HistoryCsv::escapeField(L"+1") == L"'+1");
+    CHECK(HistoryCsv::escapeField(L"-2+3") == L"'-2+3");
+    CHECK(HistoryCsv::escapeField(L"@cmd") == L"'@cmd");
+    CHECK(HistoryCsv::escapeField(L"\tvaleur") == L"'\tvaleur");
+}
+
+TEST(csv_operateur_au_milieu_du_champ_est_laisse_tel_quel) {
+    CHECK(HistoryCsv::escapeField(L"a=b") == L"a=b");
+    CHECK(HistoryCsv::escapeField(L"Jeu - niveau 2") == L"Jeu - niveau 2");
+    CHECK(HistoryCsv::escapeField(L"mail@exemple.fr") == L"mail@exemple.fr");
+}
+
+TEST(csv_operateur_et_point_virgule_combines) {
+    // Neutralise d'abord, puis entoure de guillemets
+    CHECK(HistoryCsv::escapeField(L"=a;b") == L"\"'=a;b\"");
+
+    auto champs = decouper(HistoryCsv::formatEntry(entree(1, 0.5, L"=HYPERLINK(\"x\";\"y\")")));
+    CHECK(champs.size() == 5);
+    if (champs.size() == 5) {
+        CHECK(champs[4] == L"'=HYPERLINK(\"x\";\"y\")");
+    }
+}
+
 // Regression : un titre contenant ';' decalait toutes les colonnes suivantes.
 TEST(csv_titre_avec_point_virgule_ne_decale_pas_les_colonnes) {
     const std::wstring titres[] = {
