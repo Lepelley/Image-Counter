@@ -54,7 +54,15 @@ jobs:
         shell: pwsh
         run: |
           $base = "C:\tools\opencv\build"
-          echo "OpenCV_DIR=$base" >> $env:GITHUB_ENV
+          # On pointe directement vers la config des binaires vc16 : le OpenCVConfig.cmake
+          # de la racine ne reconnait pas le compilateur des images windows recentes
+          # (Visual Studio 2026) et refuse de trouver OpenCV.
+          $cfg = "$base\x64\vc16\lib"
+          if (-not (Test-Path "$cfg\OpenCVConfig.cmake")) {
+            Get-ChildItem $base -Recurse -Filter OpenCVConfig.cmake | Select-Object -ExpandProperty FullName
+            throw "OpenCVConfig.cmake introuvable dans $cfg"
+          }
+          echo "OpenCV_DIR=$cfg" >> $env:GITHUB_ENV
           echo "$base\x64\vc16\bin" >> $env:GITHUB_PATH
 
       - name: Configurer CMake
