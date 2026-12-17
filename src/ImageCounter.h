@@ -416,6 +416,11 @@ private:
     
     // Sauvegarde/restauration des paramètres
     void saveAllSettings();
+    // Dernier contenu ecrit pour chaque fichier : evite de reecrire le disque
+    // a chaque sauvegarde automatique quand rien n'a change
+    bool writeIfChanged(const std::wstring& path, const std::wstring& text);
+    std::map<std::wstring, std::wstring> m_lastSavedText;
+    std::map<std::wstring, std::wstring> m_lastSavedImage;
     void loadAllSettings();
     std::wstring getSettingsFilePath();
     void saveTabSettings(CounterTab* tab, const std::wstring& basePath);
@@ -499,6 +504,7 @@ private:
     static constexpr int IDC_BTN_COUNTER_PLUS = 120;
     static constexpr int IDC_BTN_HISTORY = 121;
     static constexpr int IDT_UPDATE = 1;
+    static constexpr int AUTOSAVE_INTERVAL_TICKS = 300;   // 300 x 100 ms = 30 s
     
     // Hotkey global
     static constexpr int HOTKEY_INCREMENT = 1;

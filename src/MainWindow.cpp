@@ -430,6 +430,12 @@ LRESULT CALLBACK MainWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
                 pThis->saveAllSettings();
                 DestroyWindow(hwnd);
                 return 0;
+            case WM_ENDSESSION:
+                // Arrêt ou fermeture de session Windows : pas de WM_CLOSE
+                if (wParam) {
+                    pThis->saveAllSettings();
+                }
+                return 0;
             case WM_DESTROY:
                 KillTimer(hwnd, IDT_UPDATE);
                 if (pThis->m_backgroundBrush) {
@@ -768,6 +774,12 @@ void MainWindow::onTimer(HWND hwnd) {
     // Compteur pour limiter certaines vérifications
     static int timerTick = 0;
     timerTick++;
+    
+    // Sauvegarde automatique des paramètres (ne réécrit que ce qui a changé) :
+    // un plantage ou un arrêt de Windows ne fait perdre que quelques secondes
+    if (timerTick % AUTOSAVE_INTERVAL_TICKS == 0) {
+        saveAllSettings();
+    }
     
     // Vérifier les modifications de fichiers de compteur tous les 5 ticks (~500ms)
     if (timerTick % 5 == 0) {
@@ -1640,6 +1652,18 @@ std::wstring MainWindow::getSettingsFilePath() {
     return L"settings.ini";
 }
 
+// Ecrit le fichier seulement si son contenu a change depuis la derniere ecriture reussie
+bool MainWindow::writeIfChanged(const std::wstring& path, const std::wstring& text) {
+    auto it = m_lastSavedText.find(path);
+    if (it != m_lastSavedText.end() && it->second == text &&
+        GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        return true;
+    }
+    if (!SettingsFile::writeFile(path, text)) return false;
+    m_lastSavedText[path] = text;
+    return true;
+}
+
 void MainWindow::saveAllSettings() {
     std::wstring settingsPath = getSettingsFilePath();
     
@@ -1649,7 +1673,7 @@ void MainWindow::saveAllSettings() {
     general.currentTab = m_currentTabIndex;
     general.theme = (int)ThemeManager::getInstance().getThemeMode();
     general.language = (int)Localization::getInstance().getLanguage();
-    if (!SettingsFile::writeFile(settingsPath, SettingsFile::formatGeneral(general))) return;
+    if (!writeIfChanged(settingsPath, SettingsFile::formatGeneral(general))) return;
     
     // Sauvegarder chaque onglet
     for (size_t i = 0; i < m_tabs.size(); i++) {
@@ -1672,8 +1696,20 @@ void MainWindow::saveTabSettings(CounterTab* tab, const std::wstring& path) {
         // Sauvegarder l'image avec OpenCV
         cv::Mat refImage = tab->detector->getReferenceImage();
         if (!refImage.empty()) {
+            // Signature de l'image : dimensions + somme des pixels
+            cv::Scalar total = cv::sum(refImage);
+            std::wstring signature = std::to_wstring(refImage.cols) + L"x" + std::to_wstring(refImage.rows) + L":" +
+                std::to_wstring(total[0]) + L"," + std::to_wstring(total[1]) + L"," + std::to_wstring(total[2]);
+            
+            auto known = m_lastSavedImage.find(candidatePath);
+            bool upToDate = known != m_lastSavedImage.end() && known->second == signature &&
+                GetFileAttributesW(candidatePath.c_str()) != INVALID_FILE_ATTRIBUTES;
+            
             // On ne mémorise le chemin que si l'image a bien été écrite
-            if (ImageFile::write(candidatePath, refImage)) {
+            if (upToDate) {
+                refImagePath = candidatePath;
+            } else if (ImageFile::write(candidatePath, refImage)) {
+                m_lastSavedImage[candidatePath] = signature;
                 refImagePath = candidatePath;
             }
         }
@@ -1691,7 +1727,7 @@ void MainWindow::saveTabSettings(CounterTab* tab, const std::wstring& path) {
     settings.hotkeyVirtualKey = tab->hotkeyVirtualKey;
     settings.hotkeyModifiers = tab->hotkeyModifiers;
     
-    SettingsFile::writeFile(path, SettingsFile::formatTab(settings));
+    writeIfChanged(path, SettingsFile::formatTab(settings));
 }
 
 void MainWindow::loadAllSettings() {
