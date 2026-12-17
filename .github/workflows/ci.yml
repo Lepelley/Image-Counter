@@ -17,7 +17,7 @@ jobs:
     name: Verifications statiques
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Analyse GDI + traductions
         shell: pwsh
@@ -36,11 +36,11 @@ jobs:
         config: [Debug, Release]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Cache OpenCV
         id: cache-opencv
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: C:\tools\opencv
           key: opencv-${{ env.OPENCV_VERSION }}-windows
@@ -85,7 +85,7 @@ jobs:
 
       - name: Publier l'executable
         if: matrix.config == 'Release'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ImageCounter-windows
           path: |
@@ -95,7 +95,7 @@ jobs:
 
       - name: Publier les logs de test en cas d'echec
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: test-logs-${{ matrix.config }}
           path: build/Testing/**/*.log
@@ -109,9 +109,9 @@ jobs:
     runs-on: windows-latest
     needs: build-and-test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: ImageCounter-windows
           path: app
