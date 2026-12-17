@@ -16,6 +16,12 @@
 
 #include <opencv2/opencv.hpp>
 
+// Identifiant de contrôle -> HMENU (paramètre hMenu de CreateWindowEx).
+// Évite le cast int -> pointeur direct, qui provoque l'avertissement C4312 en 64 bits.
+inline HMENU controlId(INT_PTR id) {
+    return reinterpret_cast<HMENU>(id);
+}
+
 // ============================================================================
 // Langues disponibles
 // ============================================================================

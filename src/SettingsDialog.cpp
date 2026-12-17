@@ -270,17 +270,17 @@ void SettingsDialog::onInitDialog(HWND hwnd) {
     HWND btnDefault = CreateWindowExW(0, L"BUTTON", TR("default"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         10, btnY, btnWidth, btnHeight,
-        hwnd, (HMENU)IDC_BTN_RESET_DEFAULTS, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_RESET_DEFAULTS), m_hInstance, nullptr);
     
     HWND btnOK = CreateWindowExW(0, L"BUTTON", TR("ok"),
         WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
         220, btnY, btnWidth, btnHeight,
-        hwnd, (HMENU)IDC_BTN_OK, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_OK), m_hInstance, nullptr);
     
     HWND btnCancel = CreateWindowExW(0, L"BUTTON", TR("cancel"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         325, btnY, btnWidth, btnHeight,
-        hwnd, (HMENU)IDC_BTN_CANCEL, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_CANCEL), m_hInstance, nullptr);
     
     // Appliquer le thème sombre aux contrôles
     if (ThemeManager::getInstance().isDarkTheme()) {
@@ -329,7 +329,7 @@ void SettingsDialog::createTabControl(HWND hwnd) {
     m_tabControl = CreateWindowExW(0, WC_TABCONTROLW, L"",
         WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_OWNERDRAWFIXED,
         10, 10, 420, 345,
-        hwnd, (HMENU)IDC_TAB_CONTROL, m_hInstance, nullptr);
+        hwnd, controlId(IDC_TAB_CONTROL), m_hInstance, nullptr);
     
     // Subclasser le Tab Control pour dessiner le fond sombre
     if (ThemeManager::getInstance().isDarkTheme()) {
@@ -388,7 +388,7 @@ void SettingsDialog::createDetectionTab(HWND hwnd) {
     HWND slider = CreateWindowExW(0, TRACKBAR_CLASSW, L"",
         WS_CHILD | WS_VISIBLE | TBS_HORZ | TBS_AUTOTICKS,
         leftMargin + labelWidth, baseY - 5, controlWidth, 30,
-        hwnd, (HMENU)IDC_SLIDER_THRESHOLD, m_hInstance, nullptr);
+        hwnd, controlId(IDC_SLIDER_THRESHOLD), m_hInstance, nullptr);
     SendMessage(slider, TBM_SETRANGE, TRUE, MAKELPARAM(0, 100));
     SendMessage(slider, TBM_SETTICFREQ, 10, 0);
     m_detectionControls.push_back(slider);
@@ -396,7 +396,7 @@ void SettingsDialog::createDetectionTab(HWND hwnd) {
     HWND thresholdValue = CreateWindowExW(0, L"STATIC", L"85%",
         WS_CHILD | WS_VISIBLE | SS_CENTER,
         leftMargin + labelWidth + controlWidth + 10, baseY, 40, 20,
-        hwnd, (HMENU)IDC_STATIC_THRESHOLD_VALUE, m_hInstance, nullptr);
+        hwnd, controlId(IDC_STATIC_THRESHOLD_VALUE), m_hInstance, nullptr);
     m_detectionControls.push_back(thresholdValue);
     
     baseY += rowHeight + 5;
@@ -411,7 +411,7 @@ void SettingsDialog::createDetectionTab(HWND hwnd) {
     HWND editScan = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"0.5",
         WS_CHILD | WS_VISIBLE | ES_RIGHT,
         leftMargin + labelWidth, baseY, 80, 24,
-        hwnd, (HMENU)IDC_EDIT_SCAN_INTERVAL, m_hInstance, nullptr);
+        hwnd, controlId(IDC_EDIT_SCAN_INTERVAL), m_hInstance, nullptr);
     m_detectionControls.push_back(editScan);
     
     HWND labelMs1 = CreateWindowExW(0, L"STATIC", TR("seconds_short"),
@@ -432,7 +432,7 @@ void SettingsDialog::createDetectionTab(HWND hwnd) {
     HWND editCooldown = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"10",
         WS_CHILD | WS_VISIBLE | ES_RIGHT,
         leftMargin + labelWidth, baseY, 80, 24,
-        hwnd, (HMENU)IDC_EDIT_COOLDOWN, m_hInstance, nullptr);
+        hwnd, controlId(IDC_EDIT_COOLDOWN), m_hInstance, nullptr);
     m_detectionControls.push_back(editCooldown);
     
     HWND labelMs2 = CreateWindowExW(0, L"STATIC", TR("seconds_cooldown"),
@@ -447,7 +447,7 @@ void SettingsDialog::createDetectionTab(HWND hwnd) {
     HWND checkMultiple = CreateWindowExW(0, L"BUTTON", TR("detect_multiple"),
         WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
         leftMargin, baseY, 280, 24,
-        hwnd, (HMENU)IDC_CHECK_DETECT_MULTIPLE, m_hInstance, nullptr);
+        hwnd, controlId(IDC_CHECK_DETECT_MULTIPLE), m_hInstance, nullptr);
     m_detectionControls.push_back(checkMultiple);
     
     baseY += rowHeight;
@@ -468,7 +468,7 @@ void SettingsDialog::createRegionTab(HWND hwnd) {
     HWND radioFull = CreateWindowExW(0, L"BUTTON", TR("full_window"),
         WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON | WS_GROUP,
         leftMargin, baseY, 250, 24,
-        hwnd, (HMENU)IDC_RADIO_FULL_WINDOW, m_hInstance, nullptr);
+        hwnd, controlId(IDC_RADIO_FULL_WINDOW), m_hInstance, nullptr);
     m_regionControls.push_back(radioFull);
     
     baseY += 30;
@@ -476,7 +476,7 @@ void SettingsDialog::createRegionTab(HWND hwnd) {
     HWND radioCustom = CreateWindowExW(0, L"BUTTON", TR("custom_region"),
         WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON,
         leftMargin, baseY, 250, 24,
-        hwnd, (HMENU)IDC_RADIO_CUSTOM_REGION, m_hInstance, nullptr);
+        hwnd, controlId(IDC_RADIO_CUSTOM_REGION), m_hInstance, nullptr);
     m_regionControls.push_back(radioCustom);
     
     baseY += 35;
@@ -494,7 +494,7 @@ void SettingsDialog::createRegionTab(HWND hwnd) {
     HWND editX = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"0",
         WS_CHILD | WS_VISIBLE | ES_NUMBER,
         leftMargin + 42, baseY, editWidth, 24,
-        hwnd, (HMENU)IDC_EDIT_REGION_X, m_hInstance, nullptr);
+        hwnd, controlId(IDC_EDIT_REGION_X), m_hInstance, nullptr);
     m_regionControls.push_back(editX);
     
     HWND labelY = CreateWindowExW(0, L"STATIC", L"Y:",
@@ -506,7 +506,7 @@ void SettingsDialog::createRegionTab(HWND hwnd) {
     HWND editY = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"0",
         WS_CHILD | WS_VISIBLE | ES_NUMBER,
         leftMargin + 132, baseY, editWidth, 24,
-        hwnd, (HMENU)IDC_EDIT_REGION_Y, m_hInstance, nullptr);
+        hwnd, controlId(IDC_EDIT_REGION_Y), m_hInstance, nullptr);
     m_regionControls.push_back(editY);
     
     baseY += 32;
@@ -521,7 +521,7 @@ void SettingsDialog::createRegionTab(HWND hwnd) {
     HWND editW = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"0",
         WS_CHILD | WS_VISIBLE | ES_NUMBER,
         leftMargin + 42, baseY, editWidth, 24,
-        hwnd, (HMENU)IDC_EDIT_REGION_W, m_hInstance, nullptr);
+        hwnd, controlId(IDC_EDIT_REGION_W), m_hInstance, nullptr);
     m_regionControls.push_back(editW);
     
     HWND labelH = CreateWindowExW(0, L"STATIC", L"H:",
@@ -533,7 +533,7 @@ void SettingsDialog::createRegionTab(HWND hwnd) {
     HWND editH = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"0",
         WS_CHILD | WS_VISIBLE | ES_NUMBER,
         leftMargin + 132, baseY, editWidth, 24,
-        hwnd, (HMENU)IDC_EDIT_REGION_H, m_hInstance, nullptr);
+        hwnd, controlId(IDC_EDIT_REGION_H), m_hInstance, nullptr);
     m_regionControls.push_back(editH);
     
     baseY += 40;
@@ -542,7 +542,7 @@ void SettingsDialog::createRegionTab(HWND hwnd) {
     HWND btnPick = CreateWindowExW(0, L"BUTTON", TR("pick_region"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         leftMargin + 20, baseY, 260, 30,
-        hwnd, (HMENU)IDC_BTN_PICK_REGION, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_PICK_REGION), m_hInstance, nullptr);
     m_regionControls.push_back(btnPick);
 }
 
@@ -560,7 +560,7 @@ void SettingsDialog::createCounterTab(HWND hwnd) {
     HWND editName = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
         WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
         leftMargin + 185, baseY, 145, 24,
-        hwnd, (HMENU)IDC_EDIT_COUNTER_NAME, m_hInstance, nullptr);
+        hwnd, controlId(IDC_EDIT_COUNTER_NAME), m_hInstance, nullptr);
     m_counterControls.push_back(editName);
     
     baseY += 35;
@@ -575,13 +575,13 @@ void SettingsDialog::createCounterTab(HWND hwnd) {
     HWND editStep = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"1",
         WS_CHILD | WS_VISIBLE | ES_NUMBER | ES_RIGHT,
         leftMargin + 185, baseY, 80, 24,
-        hwnd, (HMENU)IDC_EDIT_COUNTER_STEP, m_hInstance, nullptr);
+        hwnd, controlId(IDC_EDIT_COUNTER_STEP), m_hInstance, nullptr);
     m_counterControls.push_back(editStep);
     
     HWND spinStep = CreateWindowExW(0, UPDOWN_CLASSW, L"",
         WS_CHILD | WS_VISIBLE | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,
         0, 0, 0, 0,
-        hwnd, (HMENU)IDC_SPIN_STEP, m_hInstance, nullptr);
+        hwnd, controlId(IDC_SPIN_STEP), m_hInstance, nullptr);
     SendMessage(spinStep, UDM_SETBUDDY, (WPARAM)editStep, 0);
     SendMessage(spinStep, UDM_SETRANGE32, 1, 1000);
     m_counterControls.push_back(spinStep);
@@ -592,7 +592,7 @@ void SettingsDialog::createCounterTab(HWND hwnd) {
     HWND checkSound = CreateWindowExW(0, L"BUTTON", TR("sound_enabled"),
         WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
         leftMargin, baseY, 280, 24,
-        hwnd, (HMENU)IDC_CHECK_SOUND_ENABLED, m_hInstance, nullptr);
+        hwnd, controlId(IDC_CHECK_SOUND_ENABLED), m_hInstance, nullptr);
     m_counterControls.push_back(checkSound);
     
     baseY += 32;
@@ -606,7 +606,7 @@ void SettingsDialog::createCounterTab(HWND hwnd) {
     HWND comboSound = CreateWindowExW(0, L"COMBOBOX", L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST,
         leftMargin + 65, baseY, 180, 200,
-        hwnd, (HMENU)IDC_COMBO_SOUND, m_hInstance, nullptr);
+        hwnd, controlId(IDC_COMBO_SOUND), m_hInstance, nullptr);
     SendMessageW(comboSound, CB_ADDSTRING, 0, (LPARAM)TR("sound_beep"));
     SendMessageW(comboSound, CB_ADDSTRING, 0, (LPARAM)TR("sound_ding"));
     SendMessageW(comboSound, CB_ADDSTRING, 0, (LPARAM)TR("sound_notification"));
@@ -616,7 +616,7 @@ void SettingsDialog::createCounterTab(HWND hwnd) {
     HWND btnTest = CreateWindowExW(0, L"BUTTON", TR("test_sound"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         leftMargin + 255, baseY - 2, 85, 26,
-        hwnd, (HMENU)IDC_BTN_TEST_SOUND, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_TEST_SOUND), m_hInstance, nullptr);
     m_counterControls.push_back(btnTest);
     
     baseY += 45;
@@ -633,13 +633,13 @@ void SettingsDialog::createCounterTab(HWND hwnd) {
     HWND editSavePath = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
         WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_READONLY,
         leftMargin, baseY, 280, 24,
-        hwnd, (HMENU)IDC_EDIT_SAVE_PATH, m_hInstance, nullptr);
+        hwnd, controlId(IDC_EDIT_SAVE_PATH), m_hInstance, nullptr);
     m_counterControls.push_back(editSavePath);
     
     HWND btnBrowse = CreateWindowExW(0, L"BUTTON", L"...",
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         leftMargin + 290, baseY, 40, 24,
-        hwnd, (HMENU)IDC_BTN_BROWSE_SAVE_PATH, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_BROWSE_SAVE_PATH), m_hInstance, nullptr);
     m_counterControls.push_back(btnBrowse);
     
     baseY += 40;
@@ -657,14 +657,14 @@ void SettingsDialog::createCounterTab(HWND hwnd) {
     HWND hotkeyCtrl = CreateWindowExW(0, HOTKEY_CLASSW, L"",
         WS_CHILD | WS_VISIBLE | WS_BORDER,
         leftMargin, baseY, 200, 24,
-        hwnd, (HMENU)IDC_HOTKEY_INCREMENT, m_hInstance, nullptr);
+        hwnd, controlId(IDC_HOTKEY_INCREMENT), m_hInstance, nullptr);
     m_counterControls.push_back(hotkeyCtrl);
     
     // Bouton pour effacer le raccourci
     HWND btnClear = CreateWindowExW(0, L"BUTTON", TR("clear"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         leftMargin + 210, baseY, 70, 24,
-        hwnd, (HMENU)IDC_BTN_CLEAR_HOTKEY, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_CLEAR_HOTKEY), m_hInstance, nullptr);
     m_counterControls.push_back(btnClear);
 }
 
@@ -682,7 +682,7 @@ void SettingsDialog::createAdvancedTab(HWND hwnd) {
     HWND comboMethod = CreateWindowExW(0, L"COMBOBOX", L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST,
         leftMargin + 175, baseY, 200, 200,
-        hwnd, (HMENU)IDC_COMBO_MATCH_METHOD, m_hInstance, nullptr);
+        hwnd, controlId(IDC_COMBO_MATCH_METHOD), m_hInstance, nullptr);
     SendMessageW(comboMethod, CB_ADDSTRING, 0, (LPARAM)L"TM_CCOEFF_NORMED");
     SendMessageW(comboMethod, CB_ADDSTRING, 0, (LPARAM)L"TM_CCORR_NORMED");
     SendMessageW(comboMethod, CB_ADDSTRING, 0, (LPARAM)L"TM_SQDIFF_NORMED");
@@ -695,7 +695,7 @@ void SettingsDialog::createAdvancedTab(HWND hwnd) {
     HWND checkGray = CreateWindowExW(0, L"BUTTON", TR("use_grayscale"),
         WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
         leftMargin, baseY, 320, 24,
-        hwnd, (HMENU)IDC_CHECK_GRAYSCALE, m_hInstance, nullptr);
+        hwnd, controlId(IDC_CHECK_GRAYSCALE), m_hInstance, nullptr);
     m_advancedControls.push_back(checkGray);
     
     baseY += 40;
@@ -719,7 +719,7 @@ void SettingsDialog::createAdvancedTab(HWND hwnd) {
     HWND comboTheme = CreateWindowExW(0, L"COMBOBOX", L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST,
         leftMargin + 85, baseY, 150, 200,
-        hwnd, (HMENU)SettingsIDs::IDC_COMBO_THEME, m_hInstance, nullptr);
+        hwnd, controlId(SettingsIDs::IDC_COMBO_THEME), m_hInstance, nullptr);
     SendMessageW(comboTheme, CB_ADDSTRING, 0, (LPARAM)TR("theme_system"));
     SendMessageW(comboTheme, CB_ADDSTRING, 0, (LPARAM)TR("theme_light"));
     SendMessageW(comboTheme, CB_ADDSTRING, 0, (LPARAM)TR("theme_dark"));
@@ -738,7 +738,7 @@ void SettingsDialog::createAdvancedTab(HWND hwnd) {
     HWND comboLang = CreateWindowExW(0, L"COMBOBOX", L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST,
         leftMargin + 85, baseY, 150, 200,
-        hwnd, (HMENU)SettingsIDs::IDC_COMBO_LANGUAGE, m_hInstance, nullptr);
+        hwnd, controlId(SettingsIDs::IDC_COMBO_LANGUAGE), m_hInstance, nullptr);
     SendMessageW(comboLang, CB_ADDSTRING, 0, (LPARAM)L"Français");
     SendMessageW(comboLang, CB_ADDSTRING, 0, (LPARAM)L"English");
     SendMessageW(comboLang, CB_SETCURSEL, (WPARAM)(int)Localization::getInstance().getLanguage(), 0);

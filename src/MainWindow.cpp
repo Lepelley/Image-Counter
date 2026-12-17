@@ -131,15 +131,15 @@ INT_PTR CALLBACK RenameDialog::DialogProc(HWND hwnd, UINT msg, WPARAM wParam, LP
             
             editBox = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", s_namePtr->c_str(),
                 WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
-                15, 38, 255, 24, hwnd, (HMENU)1001, nullptr, nullptr);
+                15, 38, 255, 24, hwnd, controlId(1001), nullptr, nullptr);
             
             btnOK = CreateWindowExW(0, L"BUTTON", TR("ok"),
                 WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
-                95, 75, 80, 28, hwnd, (HMENU)IDOK, nullptr, nullptr);
+                95, 75, 80, 28, hwnd, controlId(IDOK), nullptr, nullptr);
             
             btnCancel = CreateWindowExW(0, L"BUTTON", TR("cancel"),
                 WS_CHILD | WS_VISIBLE,
-                185, 75, 80, 28, hwnd, (HMENU)IDCANCEL, nullptr, nullptr);
+                185, 75, 80, 28, hwnd, controlId(IDCANCEL), nullptr, nullptr);
             
             // Appliquer le thème sombre aux boutons
             if (isDark) {
@@ -459,18 +459,18 @@ void MainWindow::onCreate(HWND hwnd) {
     m_btnAddTab = CreateWindowExW(0, L"BUTTON", L"+",
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         btnX, y, 28, 26,
-        hwnd, (HMENU)IDC_BTN_ADD_TAB, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_ADD_TAB), m_hInstance, nullptr);
     
     m_btnRemoveTab = CreateWindowExW(0, L"BUTTON", L"−",
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         btnX + 30, y, 28, 26,
-        hwnd, (HMENU)IDC_BTN_REMOVE_TAB, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_REMOVE_TAB), m_hInstance, nullptr);
     
     // Tab Control (plus large maintenant)
     m_tabControl = CreateWindowExW(0, WC_TABCONTROLW, L"",
         WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_OWNERDRAWFIXED,
         margin, y, btnX - margin - 10, 28,
-        hwnd, (HMENU)IDC_TAB_CONTROL, m_hInstance, nullptr);
+        hwnd, controlId(IDC_TAB_CONTROL), m_hInstance, nullptr);
     
     // Subclasser le Tab Control pour dessiner le fond sombre
     SetWindowSubclass(m_tabControl, [](HWND hWnd, UINT uMsg, WPARAM wParam, 
@@ -501,12 +501,12 @@ void MainWindow::onCreate(HWND hwnd) {
     m_comboWindows = CreateWindowExW(0, L"COMBOBOX", L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
         margin, y, windowWidth - 105, 200,
-        hwnd, (HMENU)IDC_COMBO_WINDOWS, m_hInstance, nullptr);
+        hwnd, controlId(IDC_COMBO_WINDOWS), m_hInstance, nullptr);
     
     m_btnRefreshWindows = CreateWindowExW(0, L"BUTTON", L"🔄",
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         windowWidth - 80, y - 2, 36, 28,
-        hwnd, (HMENU)IDC_BTN_REFRESH_WINDOWS, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_REFRESH_WINDOWS), m_hInstance, nullptr);
     
     y += 35;
     
@@ -516,17 +516,17 @@ void MainWindow::onCreate(HWND hwnd) {
     m_btnLoadImage = CreateWindowExW(0, L"BUTTON", TR("load_image"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         margin, y, btn3Width, btnHeight,
-        hwnd, (HMENU)IDC_BTN_LOAD_IMAGE, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_LOAD_IMAGE), m_hInstance, nullptr);
     
     m_btnQuickCapture = CreateWindowExW(0, L"BUTTON", TR("quick_capture"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         margin + btn3Width + 10, y, btn3Width, btnHeight,
-        hwnd, (HMENU)IDC_BTN_QUICK_CAPTURE, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_QUICK_CAPTURE), m_hInstance, nullptr);
     
     m_btnSelectRegion = CreateWindowExW(0, L"BUTTON", TR("select_zone"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         margin + (btn3Width + 10) * 2, y, btn3Width, btnHeight,
-        hwnd, (HMENU)IDC_BTN_SELECT_REGION, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_SELECT_REGION), m_hInstance, nullptr);
     
     y += btnHeight + 8;
     
@@ -536,12 +536,12 @@ void MainWindow::onCreate(HWND hwnd) {
     m_btnSettings = CreateWindowExW(0, L"BUTTON", TR("settings"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         margin, y, btn2Width, btnHeight,
-        hwnd, (HMENU)IDC_BTN_SETTINGS, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_SETTINGS), m_hInstance, nullptr);
     
     m_btnHistory = CreateWindowExW(0, L"BUTTON", TR("history"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         margin + btn2Width + 10, y, btn2Width, btnHeight,
-        hwnd, (HMENU)IDC_BTN_HISTORY, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_HISTORY), m_hInstance, nullptr);
     
     y += btnHeight + 15;
     
@@ -559,24 +559,24 @@ void MainWindow::onCreate(HWND hwnd) {
     m_btnCounterMinus = CreateWindowExW(0, L"BUTTON", L"−1",
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         margin + 85, y + 15, 35, 30,
-        hwnd, (HMENU)IDC_BTN_COUNTER_MINUS, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_COUNTER_MINUS), m_hInstance, nullptr);
     
     m_staticCounter = CreateWindowExW(0, L"STATIC", L"0",
         WS_CHILD | WS_VISIBLE | SS_CENTER | SS_NOTIFY,
         margin + 125, y, 110, 60,
-        hwnd, (HMENU)IDC_STATIC_COUNTER, m_hInstance, nullptr);
+        hwnd, controlId(IDC_STATIC_COUNTER), m_hInstance, nullptr);
     
     // Bouton +1
     m_btnCounterPlus = CreateWindowExW(0, L"BUTTON", L"+1",
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         margin + 240, y + 15, 35, 30,
-        hwnd, (HMENU)IDC_BTN_COUNTER_PLUS, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_COUNTER_PLUS), m_hInstance, nullptr);
     
     // Affichage du pas
     m_staticStep = CreateWindowExW(0, L"STATIC", L"(+1)",
         WS_CHILD | WS_VISIBLE,
         margin + 280, y + 20, 50, 20,
-        hwnd, (HMENU)IDC_STATIC_STEP, m_hInstance, nullptr);
+        hwnd, controlId(IDC_STATIC_STEP), m_hInstance, nullptr);
     
     m_counterFont = CreateFontW(40, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
@@ -589,17 +589,17 @@ void MainWindow::onCreate(HWND hwnd) {
     m_btnStart = CreateWindowExW(0, L"BUTTON", TR("start"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         margin, y, btn3Width, btnHeight,
-        hwnd, (HMENU)IDC_BTN_START, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_START), m_hInstance, nullptr);
     
     m_btnStop = CreateWindowExW(0, L"BUTTON", TR("stop"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_DISABLED,
         margin + btn3Width + 10, y, btn3Width, btnHeight,
-        hwnd, (HMENU)IDC_BTN_STOP, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_STOP), m_hInstance, nullptr);
     
     m_btnReset = CreateWindowExW(0, L"BUTTON", TR("reset"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         margin + (btn3Width + 10) * 2, y, btn3Width, btnHeight,
-        hwnd, (HMENU)IDC_BTN_RESET, m_hInstance, nullptr);
+        hwnd, controlId(IDC_BTN_RESET), m_hInstance, nullptr);
     
     y += btnHeight + 15;
     
@@ -607,7 +607,7 @@ void MainWindow::onCreate(HWND hwnd) {
     m_staticStatus = CreateWindowExW(0, L"STATIC", TR("status_waiting"),
         WS_CHILD | WS_VISIBLE,
         margin, y, windowWidth, 20,
-        hwnd, (HMENU)IDC_STATIC_STATUS, m_hInstance, nullptr);
+        hwnd, controlId(IDC_STATIC_STATUS), m_hInstance, nullptr);
     y += 28;
     
     // Prévisualisations côte à côte
@@ -627,12 +627,12 @@ void MainWindow::onCreate(HWND hwnd) {
     m_staticPreview = CreateWindowExW(WS_EX_CLIENTEDGE, L"STATIC", L"",
         WS_CHILD | WS_VISIBLE | SS_BITMAP | SS_CENTERIMAGE,
         margin, y, previewWidth, previewHeight,
-        hwnd, (HMENU)IDC_STATIC_PREVIEW, m_hInstance, nullptr);
+        hwnd, controlId(IDC_STATIC_PREVIEW), m_hInstance, nullptr);
     
     m_staticCapture = CreateWindowExW(WS_EX_CLIENTEDGE, L"STATIC", L"",
         WS_CHILD | WS_VISIBLE | SS_BITMAP | SS_CENTERIMAGE,
         margin + previewWidth + 20, y, previewWidth, previewHeight,
-        hwnd, (HMENU)IDC_STATIC_CAPTURE, m_hInstance, nullptr);
+        hwnd, controlId(IDC_STATIC_CAPTURE), m_hInstance, nullptr);
     
     // Appliquer la police aux boutons pour mieux afficher les emojis
     SendMessage(m_btnLoadImage, WM_SETFONT, (WPARAM)m_buttonFont, TRUE);
@@ -1421,15 +1421,15 @@ void MainWindow::editCounter() {
     HWND editBox = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", 
         std::to_wstring(tab->detector->getCounter()).c_str(),
         WS_CHILD | WS_VISIBLE | ES_NUMBER | ES_RIGHT,
-        140, 18, 100, 24, hwndDialog, (HMENU)1001, m_hInstance, nullptr);
+        140, 18, 100, 24, hwndDialog, controlId(1001), m_hInstance, nullptr);
     
     HWND btnOK = CreateWindowExW(0, L"BUTTON", L"OK",
         WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
-        55, 70, 80, 28, hwndDialog, (HMENU)IDOK, m_hInstance, nullptr);
+        55, 70, 80, 28, hwndDialog, controlId(IDOK), m_hInstance, nullptr);
     
     HWND btnCancel = CreateWindowExW(0, L"BUTTON", TR("cancel"),
         WS_CHILD | WS_VISIBLE,
-        145, 70, 80, 28, hwndDialog, (HMENU)IDCANCEL, m_hInstance, nullptr);
+        145, 70, 80, 28, hwndDialog, controlId(IDCANCEL), m_hInstance, nullptr);
     
     // Sélectionner tout le texte
     SetFocus(editBox);
@@ -2153,7 +2153,7 @@ void MainWindow::showHistory() {
     HWND listView = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
         WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
         10, 10, clientW - 20, clientH - 90,
-        hwndDialog, (HMENU)1001, m_hInstance, nullptr);
+        hwndDialog, controlId(1001), m_hInstance, nullptr);
     
     // Appliquer le thème sombre à la ListView AVANT d'ajouter les colonnes
     if (isDark) {
@@ -2254,17 +2254,17 @@ void MainWindow::showHistory() {
     HWND btnExport = CreateWindowExW(0, L"BUTTON", TR("export_csv"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         10, clientH - 45, 120, 30,
-        hwndDialog, (HMENU)IDOK, m_hInstance, nullptr);
+        hwndDialog, controlId(IDOK), m_hInstance, nullptr);
     
     HWND btnClear = CreateWindowExW(0, L"BUTTON", TR("clear_history"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         140, clientH - 45, 120, 30,
-        hwndDialog, (HMENU)IDABORT, m_hInstance, nullptr);
+        hwndDialog, controlId(IDABORT), m_hInstance, nullptr);
     
     HWND btnClose = CreateWindowExW(0, L"BUTTON", TR("close"),
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         clientW - 130, clientH - 45, 110, 30,
-        hwndDialog, (HMENU)IDCANCEL, m_hInstance, nullptr);
+        hwndDialog, controlId(IDCANCEL), m_hInstance, nullptr);
     
     // Appliquer le thème aux boutons et label
     if (isDark) {
