@@ -14,6 +14,17 @@
 #include <fstream>
 #include <ShlObj.h>
 
+namespace {
+
+// Contenu du message WM_APP_DETECTION (alloue par le thread de scan, libere par l'interface)
+struct DetectionMessage {
+    int tabId;
+    DetectionResult result;
+    int counter;
+};
+
+} // namespace
+
 #pragma comment(lib, "winmm.lib")
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "uxtheme.lib")
@@ -421,6 +432,15 @@ LRESULT CALLBACK MainWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
                     return TRUE;
                 }
                 break;
+            }
+            
+            case WM_APP_DETECTION: {
+                std::unique_ptr<DetectionMessage> message(reinterpret_cast<DetectionMessage*>(lParam));
+                int index = pThis->tabIndexById(message->tabId);
+                if (index >= 0) {
+                    pThis->onDetection(index, message->result, message->counter);
+                }
+                return 0;
             }
             
             case WM_HOTKEY:
@@ -874,9 +894,9 @@ void MainWindow::onTimer(HWND hwnd) {
     }
 }
 
-int MainWindow::tabIndexOf(const CounterTab* tab) const {
+int MainWindow::tabIndexById(int tabId) const {
     for (size_t i = 0; i < m_tabs.size(); i++) {
-        if (m_tabs[i].get() == tab) return (int)i;
+        if (m_tabs[i]->id == tabId) return (int)i;
     }
     return -1;
 }
@@ -888,11 +908,18 @@ std::vector<std::wstring> MainWindow::tabNames() const {
 }
 
 void MainWindow::connectDetection(CounterTab* tab) {
-    // On retient l'onglet lui-meme, pas sa position : celle-ci change quand un onglet
-    // plus haut dans la liste est supprime (les detections allaient alors au mauvais onglet)
-    tab->detector->setDetectionCallback([this, tab](const DetectionResult& result, int counter) {
-        int index = tabIndexOf(tab);
-        if (index >= 0) onDetection(index, result, counter);
+    if (tab->id == 0) tab->id = ++m_nextTabId;
+    
+    // Le callback s'execute dans le thread de scan : il ne touche ni a l'interface ni a la
+    // liste des onglets (que l'utilisateur peut modifier a ce moment). Il poste un message,
+    // traite par le thread de l'interface, qui retrouve l'onglet par son identifiant (sa
+    // position change quand un onglet plus haut dans la liste est supprime).
+    int tabId = tab->id;
+    tab->detector->setDetectionCallback([this, tabId](const DetectionResult& result, int counter) {
+        auto* message = new DetectionMessage{tabId, result, counter};
+        if (!PostMessageW(m_hwnd, WM_APP_DETECTION, 0, reinterpret_cast<LPARAM>(message))) {
+            delete message;   // fenetre deja detruite (fermeture de l'application)
+        }
     });
 }
 

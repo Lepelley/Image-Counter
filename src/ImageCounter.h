@@ -307,6 +307,9 @@ struct DetectionEntry {
 };
 
 struct CounterTab {
+    // Identifiant unique, jamais reutilise : les messages du thread de scan designent
+    // l'onglet par cet identifiant (sa position change, et une adresse peut etre reutilisee)
+    int id = 0;
     std::wstring name = L"Compteur";
     std::unique_ptr<ImageDetector> detector;
     HWND targetWindow = nullptr;
@@ -380,7 +383,7 @@ private:
     void onHotkey(WPARAM wParam);
     void onDetection(int tabIndex, const DetectionResult& result, int counter);
     // Index actuel d'un onglet (il change quand un onglet est supprime), -1 s'il n'existe plus
-    int tabIndexOf(const CounterTab* tab) const;
+    int tabIndexById(int tabId) const;
     std::vector<std::wstring> tabNames() const;
     // Branche la detection de l'onglet sur onDetection, quelle que soit sa position
     void connectDetection(CounterTab* tab);
@@ -442,6 +445,7 @@ private:
     bool loadTabSettings(CounterTab* tab, const std::wstring& basePath);
     // Nombre d'onglets au dernier enregistrement : sert a supprimer les fichiers des onglets retires
     int m_lastSavedTabCount = 0;
+    int m_nextTabId = 0;
     
     // Utilitaires
    CounterTab* currentTab();
@@ -521,6 +525,8 @@ private:
     static constexpr int IDC_BTN_COUNTER_PLUS = 120;
     static constexpr int IDC_BTN_HISTORY = 121;
     static constexpr int IDT_UPDATE = 1;
+    // Detection signalee par un thread de scan : traitee par le thread de l'interface
+    static constexpr UINT WM_APP_DETECTION = WM_APP + 1;
     static constexpr int AUTOSAVE_INTERVAL_TICKS = 300;   // 300 x 100 ms = 30 s
     
     // Hotkey global
