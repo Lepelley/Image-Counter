@@ -104,7 +104,7 @@ private:
     // Handlers de messages
     void onInitDialog(HWND hwnd);
     void onCommand(HWND hwnd, WPARAM wParam);
-    void onNotify(HWND hwnd, LPARAM lParam);
+    LRESULT onNotify(HWND hwnd, LPARAM lParam);
     void onHScroll(HWND hwnd, WPARAM wParam, LPARAM lParam);
     void onTabSelChange(HWND hwnd);
     

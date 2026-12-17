@@ -113,8 +113,7 @@ INT_PTR CALLBACK SettingsDialog::DialogProc(HWND hwnd, UINT msg, WPARAM wParam, 
                 return 0;
                 
             case WM_NOTIFY:
-                pThis->onNotify(hwnd, lParam);
-                return 0;
+                return pThis->onNotify(hwnd, lParam);
                 
             case WM_HSCROLL:
                 pThis->onHScroll(hwnd, wParam, lParam);
@@ -580,11 +579,12 @@ void SettingsDialog::createCounterTab(HWND hwnd) {
     m_counterControls.push_back(editStep);
     
     HWND spinStep = CreateWindowExW(0, UPDOWN_CLASSW, L"",
-        WS_CHILD | WS_VISIBLE | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,
+        WS_CHILD | WS_VISIBLE | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_NOTHOUSANDS,
         0, 0, 0, 0,
         hwnd, controlId(IDC_SPIN_STEP), m_hInstance, nullptr);
     SendMessage(spinStep, UDM_SETBUDDY, (WPARAM)editStep, 0);
-    SendMessage(spinStep, UDM_SETRANGE32, 1, 1000);
+    // Pas negatif autorise (decremente a chaque detection) ; 0 est saute, voir onNotify
+    SendMessage(spinStep, UDM_SETRANGE32, -Counting::kStepMax, Counting::kStepMax);
     m_counterControls.push_back(spinStep);
     
     baseY += 40;
@@ -821,13 +821,24 @@ void SettingsDialog::onCommand(HWND hwnd, WPARAM wParam) {
     }
 }
 
-void SettingsDialog::onNotify(HWND hwnd, LPARAM lParam) {
+LRESULT SettingsDialog::onNotify(HWND hwnd, LPARAM lParam) {
     auto* nmhdr = reinterpret_cast<NMHDR*>(lParam);
     
     if (nmhdr->idFrom == IDC_TAB_CONTROL && nmhdr->code == TCN_SELCHANGE) {
         int sel = TabCtrl_GetCurSel(m_tabControl);
         showTabPage(sel);
     }
+    
+    // Fleches du pas : un pas de 0 n'a pas de sens, on passe directement de 1 a -1 et inversement
+    if (nmhdr->idFrom == IDC_SPIN_STEP && nmhdr->code == UDN_DELTAPOS) {
+        auto* change = reinterpret_cast<NMUPDOWN*>(lParam);
+        if (change->iPos + change->iDelta == 0) {
+            int next = change->iDelta > 0 ? 1 : -1;
+            SendMessage(nmhdr->hwndFrom, UDM_SETPOS32, 0, next);
+            return TRUE;   // annule le deplacement propose (vers 0)
+        }
+    }
+    return 0;
 }
 
 void SettingsDialog::onHScroll(HWND hwnd, WPARAM wParam, LPARAM lParam) {
