@@ -1,6 +1,7 @@
 #include "ImageCounter.h"
 #include "Timing.h"
 #include "ImageFile.h"
+#include "Counting.h"
 #include <dwmapi.h>
 #include <fstream>
 #include <chrono>
@@ -505,8 +506,13 @@ void ImageDetector::scanThread() {
                 // Vérifier le cooldown
                 if (Timing::cooldownElapsed(currentTime, m_lastDetectionTime, m_config.cooldownMs)) {
                     m_lastDetectionTime = currentTime;
-                    m_counter += m_config.counterStep;
-                    int newCounter = m_counter;
+                    // Lecture-modification-ecriture atomique : un setCounter() de
+                    // l'interface en meme temps ne peut plus etre ecrase
+                    int expected = m_counter.load();
+                    int newCounter;
+                    do {
+                        newCounter = Counting::afterDetection(expected, m_config.counterStep);
+                    } while (!m_counter.compare_exchange_weak(expected, newCounter));
                     
                     char buf[128];
                     snprintf(buf, sizeof(buf), "[scanThread] DETECTION! counter=%d confidence=%d%%", 

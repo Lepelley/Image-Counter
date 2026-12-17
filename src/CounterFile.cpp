@@ -29,7 +29,6 @@ std::optional<int> read(const std::wstring& path) {
 
     int value = 0;
     if (!(file >> value)) return std::nullopt;   // vide, texte, depassement
-    if (value < 0) return std::nullopt;
     return value;
 }
 

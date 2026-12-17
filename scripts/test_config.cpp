@@ -8,6 +8,8 @@
 #include "test_framework.h"
 #include "ImageCounter.h"
 #include "Timing.h"
+#include "Counting.h"
+#include <climits>
 
 TEST(valeurs_par_defaut_de_la_config) {
     DetectionConfig cfg;
@@ -158,10 +160,108 @@ TEST(cooldown_nul_ne_bloque_jamais) {
 }
 
 TEST(pas_du_compteur_applique_a_chaque_detection) {
-    DetectionConfig cfg;
-    cfg.counterStep = 5;
-
     int compteur = 0;
-    for (int i = 0; i < 3; ++i) compteur += cfg.counterStep;
+    for (int i = 0; i < 3; ++i) compteur = Counting::afterDetection(compteur, 5);
     CHECK_EQ(compteur, 15);
+    CHECK_EQ(Counting::afterDetection(0, 1), 1);
+    CHECK_EQ(Counting::afterDetection(41, 1), 42);
+}
+
+TEST(pas_du_compteur_aux_bornes) {
+    CHECK_EQ(Counting::afterDetection(0, 1000), 1000);
+    CHECK_EQ(Counting::afterDetection(10, 1), 11);
+    // Un pas hors bornes est ramene dans les bornes (jamais 0, jamais negatif)
+    CHECK_EQ(Counting::afterDetection(10, 0), 11);        // pas nul : pas par defaut
+    CHECK_EQ(Counting::afterDetection(10, -5), 5);        // pas negatif : decremente
+    CHECK_EQ(Counting::afterDetection(10, -5000), -990);  // ramene a -1000
+    CHECK_EQ(Counting::afterDetection(10, 5000), 1010);
+    CHECK_EQ(Counting::clampStep(0), 1);
+    CHECK_EQ(Counting::clampStep(-1), -1);
+    CHECK_EQ(Counting::clampStep(-1000), -1000);
+    CHECK_EQ(Counting::clampStep(-1001), -1000);
+    CHECK_EQ(Counting::clampStep(1001), 1000);
+    CHECK_EQ(Counting::clampStep(4000000000LL), 1000);   // saisie enorme (unsigned)
+    CHECK(Counting::isStepValid(1));
+    CHECK(Counting::isStepValid(1000));
+    CHECK(Counting::isStepValid(-1));
+    CHECK(Counting::isStepValid(-1000));
+    CHECK(!Counting::isStepValid(-1001));
+    CHECK(!Counting::isStepValid(0));
+    CHECK(!Counting::isStepValid(1001));
+}
+
+TEST(compteur_ne_deborde_jamais) {
+    CHECK_EQ(Counting::afterDetection(INT_MAX, 1), INT_MAX);
+    CHECK_EQ(Counting::afterDetection(INT_MAX - 3, 1000), INT_MAX);
+    CHECK_EQ(Counting::afterDetection(INT_MAX - 1000, 1000), INT_MAX);
+    CHECK_EQ(Counting::afterDetection(INT_MIN, -1), INT_MIN);
+    CHECK_EQ(Counting::afterDetection(INT_MIN + 5, -1000), INT_MIN);
+    CHECK_EQ(Counting::increment(INT_MAX), INT_MAX);
+    CHECK_EQ(Counting::decrement(INT_MIN), INT_MIN);
+    CHECK_EQ(Counting::decrement(INT_MIN + 1), INT_MIN);
+}
+
+TEST(pas_negatif_decremente_a_chaque_detection) {
+    int compteur = 3;
+    for (int i = 0; i < 4; ++i) compteur = Counting::afterDetection(compteur, -2);
+    CHECK_EQ(compteur, -5);                               // 3 -> 1 -> -1 -> -3 -> -5
+}
+
+TEST(pas_du_compteur_affichage) {
+    CHECK(Counting::stepLabel(1) == L"(+1)");
+    CHECK(Counting::stepLabel(25) == L"(+25)");
+    CHECK(Counting::stepLabel(-5) == L"(-5)");
+    CHECK(Counting::stepLabel(-1000) == L"(-1000)");
+}
+
+TEST(compteur_negatif_est_autorise) {
+    CHECK_EQ(Counting::decrement(0), -1);
+    CHECK_EQ(Counting::decrement(-1), -2);
+    CHECK_EQ(Counting::increment(-1), 0);
+    CHECK_EQ(Counting::afterDetection(-50, 3), -47);
+    CHECK_EQ(Counting::afterDetection(-2, 5), 3);       // repasse par zero
+}
+
+TEST(compteur_saisie_accepte_les_entiers_relatifs) {
+    CHECK_EQ(Counting::parse(L"42").value_or(-999), 42);
+    CHECK_EQ(Counting::parse(L"0").value_or(-999), 0);
+    CHECK_EQ(Counting::parse(L"-7").value_or(-999), -7);
+    CHECK_EQ(Counting::parse(L"+7").value_or(-999), 7);
+    CHECK_EQ(Counting::parse(L"  -12 \r\n").value_or(-999), -12);
+    CHECK_EQ(Counting::parse(L"2147483647").value_or(-999), INT_MAX);
+    CHECK_EQ(Counting::parse(L"-2147483648").value_or(-999), INT_MIN);
+}
+
+TEST(compteur_saisie_illisible_est_refusee) {
+    // Avant, _wtoi transformait ces saisies en 0 et remettait le compteur a zero
+    CHECK(!Counting::parse(L"").has_value());
+    CHECK(!Counting::parse(L"   ").has_value());
+    CHECK(!Counting::parse(L"abc").has_value());
+    CHECK(!Counting::parse(L"12abc").has_value());
+    CHECK(!Counting::parse(L"1 2").has_value());
+    CHECK(!Counting::parse(L"-").has_value());
+    CHECK(!Counting::parse(L"--5").has_value());
+    CHECK(!Counting::parse(L"1.5").has_value());
+    CHECK(!Counting::parse(L"2147483648").has_value());     // INT_MAX + 1
+    CHECK(!Counting::parse(L"-2147483649").has_value());
+    CHECK(!Counting::parse(L"99999999999999999999").has_value());
+}
+
+TEST(boutons_plus_et_moins_du_compteur) {
+    CHECK_EQ(Counting::increment(0), 1);
+    CHECK_EQ(Counting::increment(9), 10);
+    CHECK_EQ(Counting::decrement(10), 9);
+    CHECK_EQ(Counting::decrement(1), 0);
+    CHECK_EQ(Counting::decrement(0), -1);         // on peut passer sous zero
+}
+
+TEST(pas_du_compteur_lu_dans_la_config_du_detecteur) {
+    // Le pas vient bien de la config du detecteur, comme dans le thread de scan
+    ImageDetector detecteur;
+    DetectionConfig cfg;
+    cfg.counterStep = 7;
+    detecteur.setConfig(cfg);
+    detecteur.setCounter(100);
+    detecteur.setCounter(Counting::afterDetection(detecteur.getCounter(), detecteur.getConfig().counterStep));
+    CHECK_EQ(detecteur.getCounter(), 107);
 }

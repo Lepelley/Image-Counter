@@ -1,5 +1,6 @@
 #include "SettingsDialog.h"
 #include "Timing.h"
+#include "Counting.h"
 #include <commctrl.h>
 #include <commdlg.h>
 #include <uxtheme.h>
@@ -573,7 +574,7 @@ void SettingsDialog::createCounterTab(HWND hwnd) {
     m_counterControls.push_back(labelStep);
     
     HWND editStep = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"1",
-        WS_CHILD | WS_VISIBLE | ES_NUMBER | ES_RIGHT,
+        WS_CHILD | WS_VISIBLE | ES_RIGHT,
         leftMargin + 185, baseY, 80, 24,
         hwnd, controlId(IDC_EDIT_COUNTER_STEP), m_hInstance, nullptr);
     m_counterControls.push_back(editStep);
@@ -887,7 +888,7 @@ void SettingsDialog::loadConfigToUI(HWND hwnd) {
     CheckDlgButton(hwnd, IDC_CHECK_SOUND_ENABLED, 
         m_config.soundEnabled ? BST_CHECKED : BST_UNCHECKED);
     SendDlgItemMessage(hwnd, IDC_COMBO_SOUND, CB_SETCURSEL, m_config.soundIndex, 0);
-    SetDlgItemInt(hwnd, IDC_EDIT_COUNTER_STEP, m_config.detection.counterStep, FALSE);
+    SetDlgItemInt(hwnd, IDC_EDIT_COUNTER_STEP, m_config.detection.counterStep, TRUE);
     SetDlgItemTextW(hwnd, IDC_EDIT_SAVE_PATH, m_config.savePath.c_str());
     
     // Raccourci clavier
@@ -938,8 +939,13 @@ void SettingsDialog::saveUIToConfig(HWND hwnd) {
     
     m_config.soundEnabled = (IsDlgButtonChecked(hwnd, IDC_CHECK_SOUND_ENABLED) == BST_CHECKED);
     m_config.soundIndex = (int)SendDlgItemMessage(hwnd, IDC_COMBO_SOUND, CB_GETCURSEL, 0, 0);
-    m_config.detection.counterStep = GetDlgItemInt(hwnd, IDC_EDIT_COUNTER_STEP, nullptr, FALSE);
-    if (m_config.detection.counterStep < 1) m_config.detection.counterStep = 1;
+    // Pas relatif (negatif = decremente a chaque detection), ramene dans les bornes.
+    // Saisie illisible : le pas actuel est conserve.
+    wchar_t stepText[32] = {};
+    GetDlgItemTextW(hwnd, IDC_EDIT_COUNTER_STEP, stepText, 32);
+    if (auto step = Counting::parse(stepText)) {
+        m_config.detection.counterStep = Counting::clampStep(*step);
+    }
     
     // Chemin de sauvegarde
     wchar_t savePath[MAX_PATH] = {};

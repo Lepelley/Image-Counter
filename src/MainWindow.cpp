@@ -3,6 +3,7 @@
 #include "HistoryCsv.h"
 #include "SettingsFile.h"
 #include "ImageFile.h"
+#include "Counting.h"
 #include "SettingsDialog.h"
 #include <commdlg.h>
 #include <commctrl.h>
@@ -728,19 +729,16 @@ void MainWindow::onCommand(HWND hwnd, WPARAM wParam) {
         case IDC_BTN_COUNTER_MINUS:
             if (auto* tab = currentTab()) {
                 int counter = tab->detector->getCounter();
-                if (counter > 0) {
-                    counter--;
-                    tab->detector->setCounter(counter);
-                    SetWindowTextW(m_staticCounter, std::to_wstring(counter).c_str());
-                    updateTabControl();
-                    saveCounterToFile(tab);
-                }
+                counter = Counting::decrement(counter);
+                tab->detector->setCounter(counter);
+                SetWindowTextW(m_staticCounter, std::to_wstring(counter).c_str());
+                updateTabControl();
+                saveCounterToFile(tab);
             }
             break;
         case IDC_BTN_COUNTER_PLUS:
             if (auto* tab = currentTab()) {
-                int counter = tab->detector->getCounter();
-                counter++;
+                int counter = Counting::increment(tab->detector->getCounter());
                 tab->detector->setCounter(counter);
                 SetWindowTextW(m_staticCounter, std::to_wstring(counter).c_str());
                 updateTabControl();
@@ -1014,7 +1012,7 @@ void MainWindow::updateUIForCurrentTab() {
     SetWindowTextW(m_staticCounter, std::to_wstring(tab->detector->getCounter()).c_str());
     
     // Mettre à jour l'affichage du pas
-    std::wstring stepText = L"(+" + std::to_wstring(tab->config.counterStep) + L")";
+    std::wstring stepText = Counting::stepLabel(tab->config.counterStep);
     SetWindowTextW(m_staticStep, stepText.c_str());
     
     // Mettre à jour la prévisualisation
@@ -1331,7 +1329,7 @@ void MainWindow::showSettings(int initialTab) {
         tab->detector->setCaptureRegion(tab->region);
         
         // Mettre à jour l'affichage du pas
-        std::wstring stepText = L"(+" + std::to_wstring(tab->config.counterStep) + L")";
+        std::wstring stepText = Counting::stepLabel(tab->config.counterStep);
         SetWindowTextW(m_staticStep, stepText.c_str());
         
         // Rafraîchir l'UI pour la langue et le thème
@@ -1434,7 +1432,7 @@ void MainWindow::editCounter() {
     
     HWND editBox = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", 
         std::to_wstring(tab->detector->getCounter()).c_str(),
-        WS_CHILD | WS_VISIBLE | ES_NUMBER | ES_RIGHT,
+        WS_CHILD | WS_VISIBLE | ES_RIGHT,
         140, 18, 100, 24, hwndDialog, controlId(1001), m_hInstance, nullptr);
     
     HWND btnOK = CreateWindowExW(0, L"BUTTON", L"OK",
@@ -1483,8 +1481,10 @@ void MainWindow::editCounter() {
                 if (msg.wParam == VK_RETURN) {
                     wchar_t buffer[64];
                     GetWindowTextW(editBox, buffer, 64);
-                    int newValue = _wtoi(buffer);
-                    if (newValue >= 0) {
+                    // Saisie stricte : une valeur illisible laisse le compteur inchange
+                    // (avant, elle le remettait a 0). Les negatifs sont acceptes.
+                    if (auto parsed = Counting::parse(buffer)) {
+                        int newValue = *parsed;
                         tab->detector->setCounter(newValue);
                         SetWindowTextW(m_staticCounter, std::to_wstring(newValue).c_str());
                         updateTabControl();
@@ -1505,8 +1505,10 @@ void MainWindow::editCounter() {
                 if (msg.hwnd == btnOK) {
                     wchar_t buffer[64];
                     GetWindowTextW(editBox, buffer, 64);
-                    int newValue = _wtoi(buffer);
-                    if (newValue >= 0) {
+                    // Saisie stricte : une valeur illisible laisse le compteur inchange
+                    // (avant, elle le remettait a 0). Les negatifs sont acceptes.
+                    if (auto parsed = Counting::parse(buffer)) {
+                        int newValue = *parsed;
                         tab->detector->setCounter(newValue);
                         SetWindowTextW(m_staticCounter, std::to_wstring(newValue).c_str());
                         updateTabControl();
@@ -2312,8 +2314,7 @@ void MainWindow::incrementCounterForTab(int tabIndex) {
     
     auto& tab = m_tabs[tabIndex];
     
-    int step = tab->config.counterStep;
-    int counter = tab->detector->getCounter() + step;
+    int counter = Counting::afterDetection(tab->detector->getCounter(), tab->config.counterStep);
     tab->detector->setCounter(counter);
     
     // Mettre à jour l'affichage si c'est l'onglet actif

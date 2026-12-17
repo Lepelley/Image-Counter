@@ -34,6 +34,7 @@ set(HEADERS
     src/SettingsFile.h
     src/TextEncoding.h
     src/ImageFile.h
+    src/Counting.h
 )
 
 # Ressources Windows (icône)

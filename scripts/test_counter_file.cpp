@@ -108,20 +108,12 @@ TEST(espaces_et_fin_de_ligne_sont_toleres) {
 TEST(valeurs_limites_du_compteur) {
     auto chemin = cheminTemporaire(L"valeurs");
 
-    const int valides[] = {0, 1, 1000000, INT_MAX};
+    const int valides[] = {0, 1, 1000000, INT_MAX, -1, -12345, INT_MIN};
     for (int attendu : valides) {
         CHECK(CounterFile::write(chemin, attendu));
         auto valeur = CounterFile::read(chemin);
         CHECK(valeur.has_value());
         CHECK_EQ(valeur.value_or(-1), attendu);
-    }
-
-    // Le compteur de l'application n'est jamais negatif : une valeur negative
-    // dans le fichier est ignoree.
-    const int negatives[] = {-1, -12345, INT_MIN};
-    for (int refusee : negatives) {
-        CHECK(CounterFile::write(chemin, refusee));
-        CHECK(!CounterFile::read(chemin).has_value());
     }
 
     supprimer(chemin);

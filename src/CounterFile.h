@@ -28,8 +28,8 @@ bool write(const std::wstring& path, int value);
 
 // Lit la valeur du compteur.
 // Retourne std::nullopt si le fichier est absent, vide, illisible, hors des
-// limites d'un int ou contient une valeur negative : l'appelant garde alors
-// son compteur actuel au lieu de le remettre a zero.
+// limites d'un int : l'appelant garde alors son compteur actuel au lieu de le
+// remettre a zero. Une valeur negative est valide.
 std::optional<int> read(const std::wstring& path);
 
 // Date de derniere modification du fichier (FILETIME a zero s'il n'existe pas).

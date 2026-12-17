@@ -2,6 +2,7 @@
 
 #include "TextEncoding.h"
 #include "Timing.h"
+#include "Counting.h"
 
 #include <climits>
 #include <cwctype>
@@ -143,7 +144,8 @@ TabSettings parseTab(const Values& values) {
     s.config.cooldownMs = intValue(values, L"Detection/CooldownMs", defaults.cooldownMs,
         Timing::secondsToMs(Timing::kCooldownMinSec), Timing::secondsToMs(Timing::kCooldownMaxSec));
     s.config.detectMultiple = boolValue(values, L"Detection/DetectMultiple", defaults.detectMultiple);
-    s.config.counterStep = intValue(values, L"Detection/CounterStep", defaults.counterStep, 1, 1000);
+    s.config.counterStep = intValue(values, L"Detection/CounterStep", defaults.counterStep, -Counting::kStepMax, Counting::kStepMax);
+    if (!Counting::isStepValid(s.config.counterStep)) s.config.counterStep = defaults.counterStep;   // 0 : pas par defaut
     s.config.useGrayscale = boolValue(values, L"Detection/UseGrayscale", defaults.useGrayscale);
     s.config.matchMethod = intValue(values, L"Detection/MatchMethod", defaults.matchMethod, 0, 2);
 

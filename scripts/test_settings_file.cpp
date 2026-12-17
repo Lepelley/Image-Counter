@@ -251,7 +251,7 @@ TEST(reglages_valeurs_hors_bornes_sont_remplacees_par_les_valeurs_par_defaut) {
     CHECK_NEAR(s.config.threshold, defauts.config.threshold, 1e-9);
     CHECK_EQ(s.config.scanIntervalMs, defauts.config.scanIntervalMs);   // 0 ferait tourner le scan sans pause
     CHECK_EQ(s.config.cooldownMs, defauts.config.cooldownMs);
-    CHECK_EQ(s.config.counterStep, 1);
+    CHECK_EQ(s.config.counterStep, 1);                  // 0 est refuse
     CHECK_EQ(s.config.matchMethod, 0);
     CHECK_EQ(s.region.x, 0);
     CHECK_EQ(s.region.height, 0);
@@ -278,6 +278,17 @@ TEST(reglages_valeurs_aux_limites_sont_conservees) {
     CHECK_EQ(s.config.scanIntervalMs, 5000);
     CHECK_EQ(s.config.cooldownMs, 300000);
     CHECK_NEAR(s.config.threshold, 0.0, 1e-9);
+}
+
+TEST(reglages_pas_negatif_est_conserve) {
+    CHECK_EQ(parseOnglet(L"[Detection]\r\nCounterStep=-1\r\n").config.counterStep, -1);
+    CHECK_EQ(parseOnglet(L"[Detection]\r\nCounterStep=-1000\r\n").config.counterStep, -1000);
+    CHECK_EQ(parseOnglet(L"[Detection]\r\nCounterStep=-1001\r\n").config.counterStep, 1);
+    CHECK_EQ(parseOnglet(L"[Detection]\r\nCounterStep=0\r\n").config.counterStep, 1);
+
+    TabSettings s;
+    s.config.counterStep = -5;
+    CHECK_EQ(parseOnglet(SettingsFile::formatTab(s)).config.counterStep, -5);
 }
 
 TEST(reglages_seuil_avec_virgule_decimale) {
