@@ -1,4 +1,5 @@
 #include "ImageCounter.h"
+#include "CounterFile.h"
 #include "SettingsDialog.h"
 #include <commdlg.h>
 #include <commctrl.h>
@@ -1545,15 +1546,7 @@ std::wstring MainWindow::getDefaultSavePath(const std::wstring& tabName) {
         CreateDirectoryW(path.c_str(), nullptr);
         
         // Nettoyer le nom du tab pour le nom de fichier
-        std::wstring cleanName = tabName;
-        for (wchar_t& c : cleanName) {
-            if (c == L'\\' || c == L'/' || c == L':' || c == L'*' || 
-                c == L'?' || c == L'"' || c == L'<' || c == L'>' || c == L'|') {
-                c = L'_';
-            }
-        }
-        
-        path += L"\\" + cleanName + L".txt";
+        path += L"\\" + CounterFile::sanitizeFileName(tabName) + L".txt";
         return path;
     }
     
@@ -1569,14 +1562,9 @@ void MainWindow::saveCounterToFile(CounterTab* tab) {
         tab->saveFilePath = getDefaultSavePath(tab->name);
     }
     
-    // Ouvrir le fichier en écriture
-    std::wofstream file(tab->saveFilePath);
-    if (file.is_open()) {
-        file << tab->detector->getCounter();
-        file.close();
-        
+    if (CounterFile::write(tab->saveFilePath, tab->detector->getCounter())) {
         // Mémoriser le temps de modification pour éviter de recharger notre propre écriture
-        tab->lastFileWriteTime = getFileWriteTime(tab->saveFilePath);
+        tab->lastFileWriteTime = CounterFile::lastWriteTime(tab->saveFilePath);
     }
 }
 
@@ -1588,54 +1576,36 @@ void MainWindow::loadCounterFromFile(CounterTab* tab) {
         tab->saveFilePath = getDefaultSavePath(tab->name);
     }
     
-    // Ouvrir le fichier en lecture
-    std::wifstream file(tab->saveFilePath);
-    if (file.is_open()) {
-        int counter = 0;
-        file >> counter;
-        file.close();
-        
-        if (counter >= 0) {
-            tab->detector->setCounter(counter);
-        }
-        
-        // Mémoriser le temps de modification
-        tab->lastFileWriteTime = getFileWriteTime(tab->saveFilePath);
+    // Un fichier absent, vide ou corrompu laisse le compteur inchangé
+    if (auto counter = CounterFile::read(tab->saveFilePath)) {
+        tab->detector->setCounter(*counter);
     }
+    
+    // Mémoriser le temps de modification
+    tab->lastFileWriteTime = CounterFile::lastWriteTime(tab->saveFilePath);
 }
 
 FILETIME MainWindow::getFileWriteTime(const std::wstring& path) {
-    FILETIME ft = {};
-    HANDLE hFile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hFile != INVALID_HANDLE_VALUE) {
-        GetFileTime(hFile, nullptr, nullptr, &ft);
-        CloseHandle(hFile);
-    }
-    return ft;
+    return CounterFile::lastWriteTime(path);
 }
 
 void MainWindow::syncCounterFromFile(CounterTab* tab) {
     if (!tab || tab->saveFilePath.empty()) return;
     
-    std::wifstream file(tab->saveFilePath);
-    if (file.is_open()) {
-        int counter = 0;
-        file >> counter;
-        file.close();
+    // Un fichier vide ou corrompu (par exemple pendant l'écriture d'un autre
+    // compteur) est ignoré : on garde la valeur actuelle.
+    auto counter = CounterFile::read(tab->saveFilePath);
+    if (counter && *counter != tab->detector->getCounter()) {
+        tab->detector->setCounter(*counter);
         
-        if (counter >= 0 && counter != tab->detector->getCounter()) {
-            tab->detector->setCounter(counter);
-            
-            // Mettre à jour l'affichage si c'est l'onglet actif
-            if (tab == currentTab()) {
-                SetWindowTextW(m_staticCounter, std::to_wstring(counter).c_str());
-            }
+        // Mettre à jour l'affichage si c'est l'onglet actif
+        if (tab == currentTab()) {
+            SetWindowTextW(m_staticCounter, std::to_wstring(*counter).c_str());
         }
-        
-        // Mettre à jour le temps de référence
-        tab->lastFileWriteTime = getFileWriteTime(tab->saveFilePath);
     }
+    
+    // Mettre à jour le temps de référence
+    tab->lastFileWriteTime = CounterFile::lastWriteTime(tab->saveFilePath);
 }
 
 void MainWindow::checkCounterFileChanges() {

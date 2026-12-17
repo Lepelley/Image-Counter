@@ -1,9 +1,15 @@
 // ============================================================================
 // Tests des fichiers compteur : ecriture, lecture et synchronisation entre
 // plusieurs compteurs partageant le meme fichier.
+//
+// Ces tests utilisent directement le module CounterFile, le meme code que
+// celui de l'application (MainWindow l'appelle pour sauvegarder, recharger et
+// detecter les modifications externes).
 // ============================================================================
 #include "test_framework.h"
 #include "ImageCounter.h"
+#include "CounterFile.h"
+#include <climits>
 #include <fstream>
 #include <string>
 
@@ -19,37 +25,9 @@ std::wstring cheminTemporaire(const wchar_t* nom) {
     return chemin;
 }
 
-// Reproduit MainWindow::saveCounterToFile
-void ecrireCompteur(const std::wstring& chemin, int valeur) {
+void ecrireTexte(const std::wstring& chemin, const wchar_t* texte) {
     std::wofstream f(chemin);
-    if (f.is_open()) {
-        f << valeur;
-        f.close();
-    }
-}
-
-// Reproduit MainWindow::loadCounterFromFile
-bool lireCompteur(const std::wstring& chemin, int& valeur) {
-    std::wifstream f(chemin);
-    if (!f.is_open()) return false;
-    int v = 0;
-    if (f >> v) {
-        valeur = v;
-        return true;
-    }
-    return false;
-}
-
-// Reproduit MainWindow::getFileWriteTime
-FILETIME tempsEcriture(const std::wstring& chemin) {
-    FILETIME ft = {};
-    HANDLE h = CreateFileW(chemin.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                           nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h != INVALID_HANDLE_VALUE) {
-        GetFileTime(h, nullptr, nullptr, &ft);
-        CloseHandle(h);
-    }
-    return ft;
+    f << texte;
 }
 
 bool memeTemps(const FILETIME& a, const FILETIME& b) {
@@ -66,50 +44,97 @@ TEST(ecriture_puis_lecture_du_compteur) {
     auto chemin = cheminTemporaire(L"basique");
     supprimer(chemin);
 
-    ecrireCompteur(chemin, 123);
+    CHECK(CounterFile::write(chemin, 123));
 
-    int valeur = -1;
-    CHECK(lireCompteur(chemin, valeur));
-    CHECK_EQ(valeur, 123);
+    auto valeur = CounterFile::read(chemin);
+    CHECK(valeur.has_value());
+    CHECK_EQ(valeur.value_or(-1), 123);
 
     supprimer(chemin);
+}
+
+TEST(ecriture_dans_un_dossier_inexistant_echoue) {
+    CHECK(!CounterFile::write(L"C:\\dossier\\qui\\n_existe\\pas\\compteur.txt", 1));
 }
 
 TEST(lecture_d_un_fichier_inexistant_echoue_proprement) {
     auto chemin = cheminTemporaire(L"absent");
     supprimer(chemin);
 
-    int valeur = 999;
-    CHECK(!lireCompteur(chemin, valeur));
-    CHECK_EQ(valeur, 999);   // valeur inchangee
+    CHECK(!CounterFile::read(chemin).has_value());
 }
 
 TEST(fichier_corrompu_ne_casse_pas_le_compteur) {
     auto chemin = cheminTemporaire(L"corrompu");
-    {
-        std::wofstream f(chemin);
-        f << L"pas un nombre";
-    }
+    ecrireTexte(chemin, L"pas un nombre");
 
-    int valeur = 42;
-    CHECK(!lireCompteur(chemin, valeur));
-    CHECK_EQ(valeur, 42);
+    // Pas de valeur : l'appelant garde son compteur actuel
+    CHECK(!CounterFile::read(chemin).has_value());
 
     supprimer(chemin);
 }
 
-TEST(valeurs_negatives_et_grandes_valeurs) {
+// Regression : un fichier vide (par exemple pendant qu'un autre compteur est
+// en train de l'ecrire) etait lu comme 0 et remettait le compteur a zero.
+TEST(fichier_vide_ne_remet_pas_le_compteur_a_zero) {
+    auto chemin = cheminTemporaire(L"vide");
+    ecrireTexte(chemin, L"");
+
+    CHECK(!CounterFile::read(chemin).has_value());
+
+    supprimer(chemin);
+}
+
+TEST(valeur_hors_limites_est_refusee) {
+    auto chemin = cheminTemporaire(L"depassement");
+    ecrireTexte(chemin, L"99999999999999999999");
+
+    CHECK(!CounterFile::read(chemin).has_value());
+
+    supprimer(chemin);
+}
+
+TEST(espaces_et_fin_de_ligne_sont_toleres) {
+    auto chemin = cheminTemporaire(L"espaces");
+    ecrireTexte(chemin, L"  42\r\n");
+
+    auto valeur = CounterFile::read(chemin);
+    CHECK(valeur.has_value());
+    CHECK_EQ(valeur.value_or(-1), 42);
+
+    supprimer(chemin);
+}
+
+TEST(valeurs_limites_du_compteur) {
     auto chemin = cheminTemporaire(L"valeurs");
 
-    const int cas[] = {0, -1, -12345, 1000000, 2147483647};
-    for (int attendu : cas) {
-        ecrireCompteur(chemin, attendu);
-        int valeur = 0;
-        CHECK(lireCompteur(chemin, valeur));
-        CHECK_EQ(valeur, attendu);
+    const int valides[] = {0, 1, 1000000, INT_MAX};
+    for (int attendu : valides) {
+        CHECK(CounterFile::write(chemin, attendu));
+        auto valeur = CounterFile::read(chemin);
+        CHECK(valeur.has_value());
+        CHECK_EQ(valeur.value_or(-1), attendu);
+    }
+
+    // Le compteur de l'application n'est jamais negatif : une valeur negative
+    // dans le fichier est ignoree.
+    const int negatives[] = {-1, -12345, INT_MIN};
+    for (int refusee : negatives) {
+        CHECK(CounterFile::write(chemin, refusee));
+        CHECK(!CounterFile::read(chemin).has_value());
     }
 
     supprimer(chemin);
+}
+
+// ---------------------------------------------------------------------------
+// Nom de fichier derive du nom de l'onglet
+// ---------------------------------------------------------------------------
+TEST(nom_de_fichier_du_compteur_sans_caracteres_interdits) {
+    CHECK(CounterFile::sanitizeFileName(L"Compteur 1") == L"Compteur 1");
+    CHECK(CounterFile::sanitizeFileName(L"a\\b/c:d*e?f\"g<h>i|j") == L"a_b_c_d_e_f_g_h_i_j");
+    CHECK(CounterFile::sanitizeFileName(L"Chasse \u00e9clair") == L"Chasse \u00e9clair");
+    CHECK(CounterFile::sanitizeFileName(L"").empty());
 }
 
 // ---------------------------------------------------------------------------
@@ -119,12 +144,12 @@ TEST(le_temps_de_modification_change_apres_ecriture) {
     auto chemin = cheminTemporaire(L"filetime");
     supprimer(chemin);
 
-    ecrireCompteur(chemin, 1);
-    FILETIME t1 = tempsEcriture(chemin);
+    CounterFile::write(chemin, 1);
+    FILETIME t1 = CounterFile::lastWriteTime(chemin);
 
     Sleep(50);   // resolution du systeme de fichiers
-    ecrireCompteur(chemin, 2);
-    FILETIME t2 = tempsEcriture(chemin);
+    CounterFile::write(chemin, 2);
+    FILETIME t2 = CounterFile::lastWriteTime(chemin);
 
     CHECK(!memeTemps(t1, t2));
     CHECK(CompareFileTime(&t1, &t2) < 0);
@@ -132,13 +157,22 @@ TEST(le_temps_de_modification_change_apres_ecriture) {
     supprimer(chemin);
 }
 
+TEST(temps_de_modification_d_un_fichier_absent_est_nul) {
+    auto chemin = cheminTemporaire(L"absent_filetime");
+    supprimer(chemin);
+
+    FILETIME ft = CounterFile::lastWriteTime(chemin);
+    CHECK_EQ((int)ft.dwLowDateTime, 0);
+    CHECK_EQ((int)ft.dwHighDateTime, 0);
+}
+
 TEST(pas_de_rechargement_si_le_fichier_n_a_pas_change) {
     auto chemin = cheminTemporaire(L"stable");
-    ecrireCompteur(chemin, 10);
+    CounterFile::write(chemin, 10);
 
-    FILETIME memorise = tempsEcriture(chemin);
+    FILETIME memorise = CounterFile::lastWriteTime(chemin);
     Sleep(50);
-    FILETIME actuel = tempsEcriture(chemin);
+    FILETIME actuel = CounterFile::lastWriteTime(chemin);
 
     // Aucune ecriture entre les deux -> aucune synchro ne doit se declencher
     CHECK(memeTemps(memorise, actuel));
@@ -157,23 +191,23 @@ TEST(synchronisation_entre_deux_compteurs_partageant_un_fichier) {
     ImageDetector compteurB;
 
     // Etat initial commun
-    ecrireCompteur(chemin, 0);
-    FILETIME tempsA = tempsEcriture(chemin);
+    CounterFile::write(chemin, 0);
+    FILETIME tempsA = CounterFile::lastWriteTime(chemin);
     FILETIME tempsB = tempsA;
 
     // Le compteur A fait +1 et ecrit dans le fichier
     compteurA.setCounter(compteurA.getCounter() + 1);
     Sleep(50);
-    ecrireCompteur(chemin, compteurA.getCounter());
-    tempsA = tempsEcriture(chemin);
+    CounterFile::write(chemin, compteurA.getCounter());
+    tempsA = CounterFile::lastWriteTime(chemin);
 
     // Le compteur B detecte le changement lors de son tick de verification
-    FILETIME actuel = tempsEcriture(chemin);
+    FILETIME actuel = CounterFile::lastWriteTime(chemin);
     CHECK(!memeTemps(tempsB, actuel));
 
-    int valeur = 0;
-    CHECK(lireCompteur(chemin, valeur));
-    compteurB.setCounter(valeur);
+    auto valeur = CounterFile::read(chemin);
+    CHECK(valeur.has_value());
+    compteurB.setCounter(valeur.value_or(-1));
     tempsB = actuel;
 
     CHECK_EQ(compteurB.getCounter(), 1);
@@ -182,12 +216,13 @@ TEST(synchronisation_entre_deux_compteurs_partageant_un_fichier) {
     // Dans l'autre sens : B fait +5
     compteurB.setCounter(compteurB.getCounter() + 5);
     Sleep(50);
-    ecrireCompteur(chemin, compteurB.getCounter());
+    CounterFile::write(chemin, compteurB.getCounter());
 
-    actuel = tempsEcriture(chemin);
+    actuel = CounterFile::lastWriteTime(chemin);
     CHECK(!memeTemps(tempsA, actuel));
-    CHECK(lireCompteur(chemin, valeur));
-    compteurA.setCounter(valeur);
+    valeur = CounterFile::read(chemin);
+    CHECK(valeur.has_value());
+    compteurA.setCounter(valeur.value_or(-1));
 
     CHECK_EQ(compteurA.getCounter(), 6);
     CHECK_EQ(compteurA.getCounter(), compteurB.getCounter());
@@ -201,13 +236,13 @@ TEST(un_compteur_ne_recharge_pas_sa_propre_ecriture) {
 
     ImageDetector compteur;
     compteur.setCounter(7);
-    ecrireCompteur(chemin, compteur.getCounter());
+    CounterFile::write(chemin, compteur.getCounter());
 
     // On memorise le temps juste apres notre ecriture (comme saveCounterToFile)
-    FILETIME memorise = tempsEcriture(chemin);
+    FILETIME memorise = CounterFile::lastWriteTime(chemin);
 
     Sleep(50);
-    FILETIME actuel = tempsEcriture(chemin);
+    FILETIME actuel = CounterFile::lastWriteTime(chemin);
 
     // Aucun changement detecte -> pas de rechargement parasite
     CHECK(memeTemps(memorise, actuel));

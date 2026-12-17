@@ -17,6 +17,7 @@ set(TEST_SOURCES
 set(TESTED_SOURCES
     ${CMAKE_SOURCE_DIR}/src/ImageDetector.cpp
     ${CMAKE_SOURCE_DIR}/src/Localization.cpp
+    ${CMAKE_SOURCE_DIR}/src/CounterFile.cpp
 )
 
 # Executable console (pas WIN32) pour voir la sortie dans le terminal

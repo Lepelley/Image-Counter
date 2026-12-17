@@ -20,11 +20,13 @@ set(SOURCES
     src/MainWindow.cpp
     src/SettingsDialog.cpp
     src/Localization.cpp
+    src/CounterFile.cpp
 )
 
 set(HEADERS
     src/ImageCounter.h
     src/SettingsDialog.h
+    src/CounterFile.h
 )
 
 # Ressources Windows (icône)
