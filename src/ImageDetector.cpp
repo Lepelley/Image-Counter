@@ -1,4 +1,5 @@
 #include "ImageCounter.h"
+#include "Timing.h"
 #include <dwmapi.h>
 #include <fstream>
 #include <chrono>
@@ -505,7 +506,7 @@ void ImageDetector::scanThread() {
                 ULONGLONG currentTime = GetTickCount64();
                 
                 // Vérifier le cooldown
-                if (currentTime - m_lastDetectionTime >= static_cast<ULONGLONG>(m_config.cooldownMs)) {
+                if (Timing::cooldownElapsed(currentTime, m_lastDetectionTime, m_config.cooldownMs)) {
                     m_lastDetectionTime = currentTime;
                     m_counter += m_config.counterStep;
                     int newCounter = m_counter;

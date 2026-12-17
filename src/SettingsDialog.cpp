@@ -1,4 +1,5 @@
 #include "SettingsDialog.h"
+#include "Timing.h"
 #include <commctrl.h>
 #include <commdlg.h>
 #include <uxtheme.h>
@@ -913,8 +914,13 @@ void SettingsDialog::saveUIToConfig(HWND hwnd) {
     wchar_t scanBuf[32], coolBuf[32];
     GetDlgItemTextW(hwnd, IDC_EDIT_SCAN_INTERVAL, scanBuf, 32);
     GetDlgItemTextW(hwnd, IDC_EDIT_COOLDOWN, coolBuf, 32);
-    m_config.detection.scanIntervalMs = (int)(_wtof(scanBuf) * 1000);
-    m_config.detection.cooldownMs = (int)(_wtof(coolBuf) * 1000);
+    // Saisie invalide : on garde la valeur precedente (validateSettings l'a deja refusee)
+    if (auto seconds = Timing::parseSeconds(scanBuf)) {
+        m_config.detection.scanIntervalMs = Timing::secondsToMs(*seconds);
+    }
+    if (auto seconds = Timing::parseSeconds(coolBuf)) {
+        m_config.detection.cooldownMs = Timing::secondsToMs(*seconds);
+    }
     
     m_config.detection.detectMultiple = (IsDlgButtonChecked(hwnd, IDC_CHECK_DETECT_MULTIPLE) == BST_CHECKED);
     
@@ -966,8 +972,8 @@ bool SettingsDialog::validateSettings(HWND hwnd) {
     // Valider l'intervalle de scan (0.05s - 5s)
     wchar_t scanBuf[32];
     GetDlgItemTextW(hwnd, IDC_EDIT_SCAN_INTERVAL, scanBuf, 32);
-    double scanInterval = _wtof(scanBuf);
-    if (scanInterval < 0.05 || scanInterval > 5.0) {
+    auto scanInterval = Timing::parseSeconds(scanBuf);
+    if (!scanInterval || !Timing::isScanIntervalValid(*scanInterval)) {
         MessageBoxW(hwnd, TR("error_scan_interval"), 
             TR("validation"), MB_OK | MB_ICONWARNING);
         SetFocus(GetDlgItem(hwnd, IDC_EDIT_SCAN_INTERVAL));
@@ -977,8 +983,8 @@ bool SettingsDialog::validateSettings(HWND hwnd) {
     // Valider le cooldown (0s - 300s)
     wchar_t coolBuf[32];
     GetDlgItemTextW(hwnd, IDC_EDIT_COOLDOWN, coolBuf, 32);
-    double cooldown = _wtof(coolBuf);
-    if (cooldown < 0 || cooldown > 300.0) {
+    auto cooldown = Timing::parseSeconds(coolBuf);
+    if (!cooldown || !Timing::isCooldownValid(*cooldown)) {
         MessageBoxW(hwnd, TR("error_cooldown"), 
             TR("validation"), MB_OK | MB_ICONWARNING);
         SetFocus(GetDlgItem(hwnd, IDC_EDIT_COOLDOWN));

@@ -1,37 +1,13 @@
 // ============================================================================
-// Tests des valeurs par defaut et des conversions secondes <-> millisecondes
-// (garde-fous sur les changements recents : cooldown 10 s, saisie en secondes)
+// Tests des valeurs par defaut et des regles de temps (conversion secondes <->
+// millisecondes, saisie utilisateur, bornes, cooldown).
+//
+// Les regles de temps viennent du module Timing, le meme code que celui utilise
+// par SettingsDialog (saisie et validation) et par le thread de scan (cooldown).
 // ============================================================================
 #include "test_framework.h"
 #include "ImageCounter.h"
-
-namespace {
-
-// Reproduit la regle de conversion utilisee par SettingsDialog :
-// l'utilisateur saisit des secondes decimales, on stocke des ms entieres.
-int secondsToMs(double seconds) {
-    return static_cast<int>(seconds * 1000.0 + 0.5);
-}
-
-double msToSeconds(int ms) {
-    return ms / 1000.0;
-}
-
-// Bornes affichees dans l'interface
-constexpr double kIntervalMinSec = 0.05;
-constexpr double kIntervalMaxSec = 5.0;
-constexpr double kCooldownMinSec = 0.0;
-constexpr double kCooldownMaxSec = 300.0;
-
-bool intervalValide(double sec) {
-    return sec >= kIntervalMinSec && sec <= kIntervalMaxSec;
-}
-
-bool cooldownValide(double sec) {
-    return sec >= kCooldownMinSec && sec <= kCooldownMaxSec;
-}
-
-} // namespace
+#include "Timing.h"
 
 TEST(valeurs_par_defaut_de_la_config) {
     DetectionConfig cfg;
@@ -52,61 +28,115 @@ TEST(zone_de_capture_par_defaut_est_la_fenetre_entiere) {
 }
 
 TEST(conversion_secondes_vers_ms) {
-    CHECK_EQ(secondsToMs(0.5), 500);
-    CHECK_EQ(secondsToMs(0.05), 50);
-    CHECK_EQ(secondsToMs(1.0), 1000);
-    CHECK_EQ(secondsToMs(1.5), 1500);
-    CHECK_EQ(secondsToMs(10.0), 10000);
-    CHECK_EQ(secondsToMs(300.0), 300000);
-    CHECK_EQ(secondsToMs(0.0), 0);
+    CHECK_EQ(Timing::secondsToMs(0.5), 500);
+    CHECK_EQ(Timing::secondsToMs(0.05), 50);
+    CHECK_EQ(Timing::secondsToMs(1.0), 1000);
+    CHECK_EQ(Timing::secondsToMs(1.5), 1500);
+    CHECK_EQ(Timing::secondsToMs(10.0), 10000);
+    CHECK_EQ(Timing::secondsToMs(300.0), 300000);
+    CHECK_EQ(Timing::secondsToMs(0.0), 0);
 }
 
 TEST(conversion_ms_vers_secondes) {
-    CHECK_NEAR(msToSeconds(500), 0.5, 1e-9);
-    CHECK_NEAR(msToSeconds(10000), 10.0, 1e-9);
-    CHECK_NEAR(msToSeconds(50), 0.05, 1e-9);
+    CHECK_NEAR(Timing::msToSeconds(500), 0.5, 1e-9);
+    CHECK_NEAR(Timing::msToSeconds(10000), 10.0, 1e-9);
+    CHECK_NEAR(Timing::msToSeconds(50), 0.05, 1e-9);
 }
 
 TEST(aller_retour_de_conversion_sans_perte) {
     const int valeurs[] = {50, 100, 500, 1000, 1500, 10000, 60000, 300000};
     for (int ms : valeurs) {
-        CHECK_EQ(secondsToMs(msToSeconds(ms)), ms);
+        CHECK_EQ(Timing::secondsToMs(Timing::msToSeconds(ms)), ms);
+    }
+}
+
+// Regression : la conversion tronquait (32.3 s donnait 32299 ms). On parcourt
+// toute la plage de saisie de l'interface : 0.01 s pres pour l'intervalle,
+// 0.1 s pres pour le cooldown.
+TEST(conversion_arrondit_au_lieu_de_tronquer) {
+    CHECK_EQ(Timing::secondsToMs(32.3), 32300);
+    CHECK_EQ(Timing::secondsToMs(2.01), 2010);
+
+    for (int centiemes = 5; centiemes <= 500; ++centiemes) {
+        CHECK_EQ(Timing::secondsToMs(centiemes / 100.0), centiemes * 10);
+    }
+    for (int dixiemes = 0; dixiemes <= 3000; ++dixiemes) {
+        CHECK_EQ(Timing::secondsToMs(dixiemes / 10.0), dixiemes * 100);
     }
 }
 
 TEST(bornes_de_validation_de_l_intervalle) {
-    CHECK(intervalValide(0.05));
-    CHECK(intervalValide(0.5));
-    CHECK(intervalValide(5.0));
-    CHECK(!intervalValide(0.04));
-    CHECK(!intervalValide(5.1));
-    CHECK(!intervalValide(0.0));
+    CHECK(Timing::isScanIntervalValid(0.05));
+    CHECK(Timing::isScanIntervalValid(0.5));
+    CHECK(Timing::isScanIntervalValid(5.0));
+    CHECK(!Timing::isScanIntervalValid(0.04));
+    CHECK(!Timing::isScanIntervalValid(5.1));
+    CHECK(!Timing::isScanIntervalValid(0.0));
 }
 
 TEST(bornes_de_validation_du_cooldown) {
-    CHECK(cooldownValide(0.0));
-    CHECK(cooldownValide(10.0));
-    CHECK(cooldownValide(300.0));
-    CHECK(!cooldownValide(300.1));
-    CHECK(!cooldownValide(-1.0));
+    CHECK(Timing::isCooldownValid(0.0));
+    CHECK(Timing::isCooldownValid(10.0));
+    CHECK(Timing::isCooldownValid(300.0));
+    CHECK(!Timing::isCooldownValid(300.1));
+    CHECK(!Timing::isCooldownValid(-1.0));
 }
 
 TEST(le_cooldown_par_defaut_respecte_les_bornes) {
     DetectionConfig cfg;
-    CHECK(cooldownValide(msToSeconds(cfg.cooldownMs)));
-    CHECK(intervalValide(msToSeconds(cfg.scanIntervalMs)));
+    CHECK(Timing::isCooldownValid(Timing::msToSeconds(cfg.cooldownMs)));
+    CHECK(Timing::isScanIntervalValid(Timing::msToSeconds(cfg.scanIntervalMs)));
 }
 
-// Reproduit la logique de cooldown du scanThread :
-// une detection n'incremente le compteur que si le delai est ecoule.
+// ---------------------------------------------------------------------------
+// Saisie utilisateur
+// ---------------------------------------------------------------------------
+TEST(saisie_en_secondes_accepte_point_et_virgule) {
+    auto point = Timing::parseSeconds(L"0.5");
+    auto virgule = Timing::parseSeconds(L"0,5");
+    CHECK(point.has_value());
+    CHECK(virgule.has_value());
+    CHECK_NEAR(point.value_or(-1), 0.5, 1e-9);
+    CHECK_NEAR(virgule.value_or(-1), 0.5, 1e-9);
+
+    auto entier = Timing::parseSeconds(L"10");
+    CHECK(entier.has_value());
+    CHECK_NEAR(entier.value_or(-1), 10.0, 1e-9);
+
+    auto espaces = Timing::parseSeconds(L"  2,5  ");
+    CHECK(espaces.has_value());
+    CHECK_NEAR(espaces.value_or(-1), 2.5, 1e-9);
+}
+
+// Regression : "abc" ou "0,5" etaient lus comme 0 par _wtof, et un cooldown
+// de 0 passait la validation sans erreur.
+TEST(saisie_en_secondes_refuse_les_textes_invalides) {
+    CHECK(!Timing::parseSeconds(L"").has_value());
+    CHECK(!Timing::parseSeconds(L"   ").has_value());
+    CHECK(!Timing::parseSeconds(L"abc").has_value());
+    CHECK(!Timing::parseSeconds(L"10 s").has_value());
+    CHECK(!Timing::parseSeconds(L"1.2.3").has_value());
+    CHECK(!Timing::parseSeconds(L"--5").has_value());
+}
+
+TEST(saisie_negative_est_lue_puis_refusee_par_les_bornes) {
+    auto valeur = Timing::parseSeconds(L"-1");
+    CHECK(valeur.has_value());
+    CHECK(!Timing::isCooldownValid(valeur.value_or(0)));
+    CHECK(!Timing::isScanIntervalValid(valeur.value_or(0)));
+}
+
+// ---------------------------------------------------------------------------
+// Cooldown : une detection n'incremente le compteur que si le delai est ecoule
+// ---------------------------------------------------------------------------
 TEST(logique_de_cooldown) {
     const int cooldownMs = 10000;
-    unsigned long long derniereDetection = 0;
+    ULONGLONG derniereDetection = 0;
     int compteur = 0;
     const int pas = 1;
 
-    auto tenterDetection = [&](unsigned long long maintenant) {
-        if (maintenant - derniereDetection >= static_cast<unsigned long long>(cooldownMs)) {
+    auto tenterDetection = [&](ULONGLONG maintenant) {
+        if (Timing::cooldownElapsed(maintenant, derniereDetection, cooldownMs)) {
             derniereDetection = maintenant;
             compteur += pas;
             return true;
@@ -119,6 +149,12 @@ TEST(logique_de_cooldown) {
     CHECK(!tenterDetection(29999));         // 9,999 s -> refusee
     CHECK(tenterDetection(30000));          // 10 s pile -> acceptee
     CHECK_EQ(compteur, 2);
+}
+
+TEST(cooldown_nul_ne_bloque_jamais) {
+    CHECK(Timing::cooldownElapsed(1000, 1000, 0));
+    CHECK(Timing::cooldownElapsed(1000, 999, 0));
+    CHECK(Timing::cooldownElapsed(1000, 1000, -5));   // valeur invalide : pas de blocage
 }
 
 TEST(pas_du_compteur_applique_a_chaque_detection) {

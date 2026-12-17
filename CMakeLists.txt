@@ -27,6 +27,7 @@ set(HEADERS
     src/ImageCounter.h
     src/SettingsDialog.h
     src/CounterFile.h
+    src/Timing.h
 )
 
 # Ressources Windows (icône)
