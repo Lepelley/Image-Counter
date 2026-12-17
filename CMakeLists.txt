@@ -21,6 +21,7 @@ set(SOURCES
     src/SettingsDialog.cpp
     src/Localization.cpp
     src/CounterFile.cpp
+    src/HistoryCsv.cpp
 )
 
 set(HEADERS
@@ -28,6 +29,7 @@ set(HEADERS
     src/SettingsDialog.h
     src/CounterFile.h
     src/Timing.h
+    src/HistoryCsv.h
 )
 
 # Ressources Windows (icône)

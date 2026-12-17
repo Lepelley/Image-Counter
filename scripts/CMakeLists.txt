@@ -11,6 +11,7 @@ set(TEST_SOURCES
     test_capture.cpp
     test_counter_file.cpp
     test_localization.cpp
+    test_history_csv.cpp
 )
 
 # Code de production teste (sans MainWindow ni WinMain)
@@ -18,6 +19,7 @@ set(TESTED_SOURCES
     ${CMAKE_SOURCE_DIR}/src/ImageDetector.cpp
     ${CMAKE_SOURCE_DIR}/src/Localization.cpp
     ${CMAKE_SOURCE_DIR}/src/CounterFile.cpp
+    ${CMAKE_SOURCE_DIR}/src/HistoryCsv.cpp
 )
 
 # Executable console (pas WIN32) pour voir la sortie dans le terminal
@@ -71,6 +73,7 @@ add_test(NAME compteur       COMMAND ${TEST_TARGET} --filter=compteur)
 add_test(NAME capture        COMMAND ${TEST_TARGET} --filter=capture)
 add_test(NAME regressions    COMMAND ${TEST_TARGET} --filter=REGRESSION)
 add_test(NAME localisation   COMMAND ${TEST_TARGET} --filter=cles)
+add_test(NAME export_csv     COMMAND ${TEST_TARGET} --filter=csv)
 add_test(NAME suite_complete COMMAND ${TEST_TARGET})
 
 set_tests_properties(regressions PROPERTIES TIMEOUT 180)

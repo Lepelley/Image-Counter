@@ -1,5 +1,6 @@
 #include "ImageCounter.h"
 #include "CounterFile.h"
+#include "HistoryCsv.h"
 #include "SettingsDialog.h"
 #include <commdlg.h>
 #include <commctrl.h>
@@ -2075,32 +2076,11 @@ void MainWindow::exportHistoryToCSV(CounterTab* tab) {
         return;
     }
     
-    // Écrire le fichier CSV
-    std::wofstream file(szFile);
-    if (!file.is_open()) {
+    // Écrire le fichier CSV (UTF-8, champs échappés)
+    if (!HistoryCsv::writeFile(szFile, tab->detectionHistory)) {
         MessageBoxW(m_hwnd, TR("error_save_failed"), TR("error"), MB_OK | MB_ICONERROR);
         return;
     }
-    
-    // En-tête CSV
-    file << L"Date;Heure;Compteur;Confiance;Fenêtre" << std::endl;
-    
-    // Données
-    for (const auto& entry : tab->detectionHistory) {
-        wchar_t dateStr[32], timeStr[32];
-        swprintf_s(dateStr, L"%04d-%02d-%02d", 
-            entry.timestamp.wYear, entry.timestamp.wMonth, entry.timestamp.wDay);
-        swprintf_s(timeStr, L"%02d:%02d:%02d", 
-            entry.timestamp.wHour, entry.timestamp.wMinute, entry.timestamp.wSecond);
-        
-        file << dateStr << L";" 
-             << timeStr << L";"
-             << entry.counterValue << L";"
-             << (int)(entry.confidence * 100) << L"%;"
-             << entry.windowTitle << std::endl;
-    }
-    
-    file.close();
     
     // Message de confirmation
     std::wstring msg = Localization::getInstance().getLanguage() == Language::French ?
