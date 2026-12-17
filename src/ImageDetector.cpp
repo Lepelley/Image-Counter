@@ -1,5 +1,6 @@
 #include "ImageCounter.h"
 #include "Timing.h"
+#include "ImageFile.h"
 #include <dwmapi.h>
 #include <fstream>
 #include <chrono>
@@ -76,12 +77,8 @@ ImageDetector::~ImageDetector() {
 bool ImageDetector::loadReferenceImage(const std::wstring& path) {
     std::lock_guard<std::mutex> lock(m_mutex);
     
-    // Convertir wstring en string pour OpenCV
-    int size = WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, nullptr, 0, nullptr, nullptr);
-    std::string utf8Path(size - 1, 0);
-    WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, &utf8Path[0], size, nullptr, nullptr);
-    
-    m_referenceImage = cv::imread(utf8Path, cv::IMREAD_COLOR);
+    // Chemin large : cv::imread ne gere pas les dossiers accentues
+    m_referenceImage = ImageFile::read(path, cv::IMREAD_COLOR);
     return !m_referenceImage.empty();
 }
 

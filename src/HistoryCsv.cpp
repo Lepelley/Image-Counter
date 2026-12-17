@@ -1,4 +1,5 @@
 #include "HistoryCsv.h"
+#include "TextEncoding.h"
 
 #include <cmath>
 #include <fstream>
@@ -61,16 +62,7 @@ std::wstring build(const std::vector<DetectionEntry>& history) {
 }
 
 std::string toUtf8(const std::wstring& text) {
-    if (text.empty()) return std::string();
-
-    int size = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
-                                   nullptr, 0, nullptr, nullptr);
-    if (size <= 0) return std::string();
-
-    std::string utf8(static_cast<size_t>(size), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
-                        &utf8[0], size, nullptr, nullptr);
-    return utf8;
+    return TextEncoding::toUtf8(text);
 }
 
 bool writeFile(const std::wstring& path, const std::vector<DetectionEntry>& history) {

@@ -1,6 +1,8 @@
 #include "ImageCounter.h"
 #include "CounterFile.h"
 #include "HistoryCsv.h"
+#include "SettingsFile.h"
+#include "ImageFile.h"
 #include "SettingsDialog.h"
 #include <commdlg.h>
 #include <commctrl.h>
@@ -1641,28 +1643,17 @@ std::wstring MainWindow::getSettingsFilePath() {
 void MainWindow::saveAllSettings() {
     std::wstring settingsPath = getSettingsFilePath();
     
-    // Sauvegarder le fichier principal
-    std::wofstream file(settingsPath);
-    if (!file.is_open()) return;
-    
-    // En-tête
-    file << L"[General]" << std::endl;
-    file << L"TabCount=" << m_tabs.size() << std::endl;
-    file << L"CurrentTab=" << m_currentTabIndex << std::endl;
-    file << std::endl;
-    
-    // Apparence
-    file << L"[Appearance]" << std::endl;
-    file << L"Theme=" << (int)ThemeManager::getInstance().getThemeMode() << std::endl;
-    file << L"Language=" << (int)Localization::getInstance().getLanguage() << std::endl;
-    file << std::endl;
-    
-    file.close();
+    // Fichier principal
+    GeneralSettings general;
+    general.tabCount = (int)m_tabs.size();
+    general.currentTab = m_currentTabIndex;
+    general.theme = (int)ThemeManager::getInstance().getThemeMode();
+    general.language = (int)Localization::getInstance().getLanguage();
+    if (!SettingsFile::writeFile(settingsPath, SettingsFile::formatGeneral(general))) return;
     
     // Sauvegarder chaque onglet
     for (size_t i = 0; i < m_tabs.size(); i++) {
-        std::wstring tabPath = getSettingsFilePath();
-        tabPath = tabPath.substr(0, tabPath.length() - 12); // Enlever "settings.ini"
+        std::wstring tabPath = settingsPath.substr(0, settingsPath.length() - 12); // Enlever "settings.ini"
         tabPath += L"tab_" + std::to_wstring(i) + L".ini";
         saveTabSettings(m_tabs[i].get(), tabPath);
     }
@@ -1671,117 +1662,50 @@ void MainWindow::saveAllSettings() {
 void MainWindow::saveTabSettings(CounterTab* tab, const std::wstring& path) {
     if (!tab) return;
     
-    std::wofstream file(path);
-    if (!file.is_open()) return;
-    
     // Sauvegarder l'image de référence si elle existe
     std::wstring refImagePath;
     if (tab->detector->hasReferenceImage()) {
         // Générer le chemin pour l'image de référence
         std::wstring basePath = path.substr(0, path.length() - 4); // Enlever ".ini"
-        refImagePath = basePath + L"_ref.png";
+        std::wstring candidatePath = basePath + L"_ref.png";
         
         // Sauvegarder l'image avec OpenCV
         cv::Mat refImage = tab->detector->getReferenceImage();
         if (!refImage.empty()) {
-            // Convertir wstring en string UTF-8 pour OpenCV
-            int size = WideCharToMultiByte(CP_UTF8, 0, refImagePath.c_str(), -1, nullptr, 0, nullptr, nullptr);
-            std::string pathStr(size - 1, 0);
-            WideCharToMultiByte(CP_UTF8, 0, refImagePath.c_str(), -1, &pathStr[0], size, nullptr, nullptr);
-            cv::imwrite(pathStr, refImage);
+            // On ne mémorise le chemin que si l'image a bien été écrite
+            if (ImageFile::write(candidatePath, refImage)) {
+                refImagePath = candidatePath;
+            }
         }
     }
     
-    // Informations de base
-    file << L"[Tab]" << std::endl;
-    file << L"Name=" << tab->name << std::endl;
-    file << L"TargetWindowTitle=" << tab->targetWindowTitle << std::endl;
-    file << L"ReferenceImagePath=" << refImagePath << std::endl;
-    file << std::endl;
+    TabSettings settings;
+    settings.name = tab->name;
+    settings.targetWindowTitle = tab->targetWindowTitle;
+    settings.referenceImagePath = refImagePath;
+    settings.config = tab->config;
+    settings.region = tab->region;
+    settings.soundEnabled = tab->soundEnabled;
+    settings.soundIndex = tab->soundIndex;
+    settings.saveFilePath = tab->saveFilePath;
+    settings.hotkeyVirtualKey = tab->hotkeyVirtualKey;
+    settings.hotkeyModifiers = tab->hotkeyModifiers;
     
-    // Configuration de détection
-    file << L"[Detection]" << std::endl;
-    file << L"Threshold=" << tab->config.threshold << std::endl;
-    file << L"ScanIntervalMs=" << tab->config.scanIntervalMs << std::endl;
-    file << L"CooldownMs=" << tab->config.cooldownMs << std::endl;
-    file << L"DetectMultiple=" << (tab->config.detectMultiple ? 1 : 0) << std::endl;
-    file << L"CounterStep=" << tab->config.counterStep << std::endl;
-    file << L"UseGrayscale=" << (tab->config.useGrayscale ? 1 : 0) << std::endl;
-    file << L"MatchMethod=" << tab->config.matchMethod << std::endl;
-    file << std::endl;
-    
-    // Zone de capture
-    file << L"[Region]" << std::endl;
-    file << L"UseFullWindow=" << (tab->region.useFullWindow ? 1 : 0) << std::endl;
-    file << L"X=" << tab->region.x << std::endl;
-    file << L"Y=" << tab->region.y << std::endl;
-    file << L"Width=" << tab->region.width << std::endl;
-    file << L"Height=" << tab->region.height << std::endl;
-    file << std::endl;
-    
-    // Son
-    file << L"[Sound]" << std::endl;
-    file << L"Enabled=" << (tab->soundEnabled ? 1 : 0) << std::endl;
-    file << L"Index=" << tab->soundIndex << std::endl;
-    file << std::endl;
-    
-    // Sauvegarde
-    file << L"[Save]" << std::endl;
-    file << L"FilePath=" << tab->saveFilePath << std::endl;
-    file << std::endl;
-    
-    // Raccourci clavier
-    file << L"[Hotkey]" << std::endl;
-    file << L"VirtualKey=" << tab->hotkeyVirtualKey << std::endl;
-    file << L"Modifiers=" << tab->hotkeyModifiers << std::endl;
-    
-    file.close();
+    SettingsFile::writeFile(path, SettingsFile::formatTab(settings));
 }
 
 void MainWindow::loadAllSettings() {
     std::wstring settingsPath = getSettingsFilePath();
     
-    std::wifstream file(settingsPath);
-    if (!file.is_open()) return;
+    auto text = SettingsFile::readFile(settingsPath);
+    if (!text) return;
     
-    int tabCount = 0;
-    int currentTab = 0;
-    int theme = 0;
-    int language = 0;
-    std::wstring section;
-    
-    std::wstring line;
-    while (std::getline(file, line)) {
-        // Supprimer les espaces
-        while (!line.empty() && (line.back() == L'\r' || line.back() == L'\n' || line.back() == L' ')) {
-            line.pop_back();
-        }
-        
-        if (line.empty()) continue;
-        
-        // Section
-        if (line.front() == L'[' && line.back() == L']') {
-            section = line.substr(1, line.length() - 2);
-            continue;
-        }
-        
-        // Clé=Valeur
-        size_t pos = line.find(L'=');
-        if (pos == std::wstring::npos) continue;
-        
-        std::wstring key = line.substr(0, pos);
-        std::wstring value = line.substr(pos + 1);
-        
-        if (section == L"General") {
-            if (key == L"TabCount") tabCount = std::stoi(value);
-            else if (key == L"CurrentTab") currentTab = std::stoi(value);
-        }
-        else if (section == L"Appearance") {
-            if (key == L"Theme") theme = std::stoi(value);
-            else if (key == L"Language") language = std::stoi(value);
-        }
-    }
-    file.close();
+    // Lecture tolérante : une valeur invalide est remplacée par la valeur par défaut
+    GeneralSettings general = SettingsFile::parseGeneral(SettingsFile::parse(*text));
+    int tabCount = general.tabCount;
+    int currentTab = general.currentTab;
+    int theme = general.theme;
+    int language = general.language;
     
     // Appliquer le thème et la langue
     ThemeManager::getInstance().setThemeMode((ThemeMode)theme);
@@ -1860,71 +1784,25 @@ void MainWindow::loadAllSettings() {
 void MainWindow::loadTabSettings(CounterTab* tab, const std::wstring& path) {
     if (!tab) return;
     
-    std::wifstream file(path);
-    if (!file.is_open()) {
+    auto text = SettingsFile::readFile(path);
+    if (!text) {
         tab->name = L"Compteur";
         return;
     }
     
-    std::wstring line;
-    std::wstring section;
+    // Lecture tolérante : une valeur invalide est remplacée par la valeur par défaut
+    TabSettings settings = SettingsFile::parseTab(SettingsFile::parse(*text));
     
-    while (std::getline(file, line)) {
-        // Supprimer les espaces
-        while (!line.empty() && (line.back() == L'\r' || line.back() == L'\n' || line.back() == L' ')) {
-            line.pop_back();
-        }
-        
-        if (line.empty()) continue;
-        
-        // Section
-        if (line.front() == L'[' && line.back() == L']') {
-            section = line.substr(1, line.length() - 2);
-            continue;
-        }
-        
-        // Clé=Valeur
-        size_t pos = line.find(L'=');
-        if (pos == std::wstring::npos) continue;
-        
-        std::wstring key = line.substr(0, pos);
-        std::wstring value = line.substr(pos + 1);
-        
-        if (section == L"Tab") {
-            if (key == L"Name") tab->name = value;
-            else if (key == L"TargetWindowTitle") tab->targetWindowTitle = value;
-            else if (key == L"ReferenceImagePath") tab->referenceImagePath = value;
-        }
-        else if (section == L"Detection") {
-            if (key == L"Threshold") tab->config.threshold = std::stod(value);
-            else if (key == L"ScanIntervalMs") tab->config.scanIntervalMs = std::stoi(value);
-            else if (key == L"CooldownMs") tab->config.cooldownMs = std::stoi(value);
-            else if (key == L"DetectMultiple") tab->config.detectMultiple = (std::stoi(value) != 0);
-            else if (key == L"CounterStep") tab->config.counterStep = std::stoi(value);
-            else if (key == L"UseGrayscale") tab->config.useGrayscale = (std::stoi(value) != 0);
-            else if (key == L"MatchMethod") tab->config.matchMethod = std::stoi(value);
-        }
-        else if (section == L"Region") {
-            if (key == L"UseFullWindow") tab->region.useFullWindow = (std::stoi(value) != 0);
-            else if (key == L"X") tab->region.x = std::stoi(value);
-            else if (key == L"Y") tab->region.y = std::stoi(value);
-            else if (key == L"Width") tab->region.width = std::stoi(value);
-            else if (key == L"Height") tab->region.height = std::stoi(value);
-        }
-        else if (section == L"Sound") {
-            if (key == L"Enabled") tab->soundEnabled = (std::stoi(value) != 0);
-            else if (key == L"Index") tab->soundIndex = std::stoi(value);
-        }
-        else if (section == L"Save") {
-            if (key == L"FilePath") tab->saveFilePath = value;
-        }
-        else if (section == L"Hotkey") {
-            if (key == L"VirtualKey") tab->hotkeyVirtualKey = std::stoi(value);
-            else if (key == L"Modifiers") tab->hotkeyModifiers = std::stoi(value);
-        }
-    }
-    
-    file.close();
+    tab->name = settings.name;
+    tab->targetWindowTitle = settings.targetWindowTitle;
+    tab->referenceImagePath = settings.referenceImagePath;
+    tab->config = settings.config;
+    tab->region = settings.region;
+    tab->soundEnabled = settings.soundEnabled;
+    tab->soundIndex = settings.soundIndex;
+    tab->saveFilePath = settings.saveFilePath;
+    tab->hotkeyVirtualKey = settings.hotkeyVirtualKey;
+    tab->hotkeyModifiers = settings.hotkeyModifiers;
     
     // Appliquer la configuration au détecteur
     tab->detector->setConfig(tab->config);
