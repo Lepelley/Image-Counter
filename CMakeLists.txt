@@ -75,3 +75,10 @@ if(WIN32)
         $<TARGET_FILE_DIR:${PROJECT_NAME}>
     )
 endif()
+
+# Suite de tests (cmake -DBUILD_TESTS=ON)
+option(BUILD_TESTS "Compiler la suite de tests" OFF)
+if(BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(scripts)
+endif()

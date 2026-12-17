@@ -53,6 +53,7 @@ Localization::Localization() {
     m_french[L"error_need_one_tab"] = L"Vous devez garder au moins un onglet.";
     m_french[L"error_scan_interval"] = L"L'intervalle de scan doit être entre 0.05 et 5 secondes.";
     m_french[L"error_cooldown"] = L"Le cooldown doit être entre 0 et 300 secondes.";
+    m_french[L"error_save_failed"] = L"Impossible d'enregistrer le fichier.";
     
     // Thème
     m_french[L"theme"] = L"Thème:";
@@ -188,6 +189,7 @@ Localization::Localization() {
     m_english[L"error_need_one_tab"] = L"You must keep at least one tab.";
     m_english[L"error_scan_interval"] = L"Scan interval must be between 0.05 and 5 seconds.";
     m_english[L"error_cooldown"] = L"Cooldown must be between 0 and 300 seconds.";
+    m_english[L"error_save_failed"] = L"Unable to save the file.";
     
     // Theme
     m_english[L"theme"] = L"Theme:";

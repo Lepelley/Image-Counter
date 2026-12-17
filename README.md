@@ -194,7 +194,88 @@ L'application utilise `cv::matchTemplate` d'OpenCV :
 
 Le score est normalisé entre 0 et 1 (affiché en pourcentage).
 
+## Tests
+
+### Lancer les tests localement
+
+```powershell
+# Tout : vérifications statiques + compilation + tests
+.\scripts\run-tests.ps1
+
+# Un sous-ensemble
+.\scripts\run-tests.ps1 -Filter detection
+.\scripts\run-tests.ps1 -Filter REGRESSION
+
+# Sans les tests nécessitant une session graphique
+.\scripts\run-tests.ps1 -SkipGui
+
+# Vérifications statiques uniquement (rapide, pas de compilation)
+.\scripts\run-tests.ps1 -Static
+```
+
+Ou manuellement via CMake :
+
+```bash
+cmake -S . -B build-tests -DBUILD_TESTS=ON
+cmake --build build-tests --config Release --target ImageCounterTests
+cd build-tests && ctest -C Release --output-on-failure
+```
+
+### Contenu de la suite
+
+| Fichier | Ce qui est couvert |
+|---------|--------------------|
+| `tests/test_detection.cpp` | Template matching, position du motif, seuil, niveaux de gris, les 3 méthodes, cas limites (source vide, référence plus grande que la source) |
+| `tests/test_config.cpp` | Valeurs par défaut (cooldown 10 s, intervalle 0,5 s), conversions secondes ↔ ms, bornes de validation, logique de cooldown, pas du compteur |
+| `tests/test_capture.cpp` | Capture de fenêtre, zone personnalisée, énumération des fenêtres, **non-régression fuite GDI**, fenêtre détruite pendant le scan, cycles start/stop |
+| `tests/test_counter_file.cpp` | Écriture/lecture du fichier compteur, fichier corrompu, détection de modification externe, **synchronisation entre deux compteurs partageant un fichier** |
+| `tests/test_localization.cpp` | Présence des 95 clés en FR et EN, changement de langue, libellés en secondes |
+
+### Vérifications statiques
+
+`scripts/static-checks.ps1` analyse le code source sans le compiler :
+
+- Équilibre `GetDC`/`ReleaseDC` et `CreateCompatibleDC`/`DeleteDC`
+- Chaque `STM_SETIMAGE` libère bien l'ancien bitmap (la fuite à l'origine du freeze)
+- Aucune fonction appelée en boucle (`hwndToMat`, `updateCapturePreview`, `updatePreviewForTab`) ne crée d'objet GDI sans le libérer
+- Parité et absence de doublons entre les clés FR et EN
+- Toute clé utilisée via `TR("...")` existe dans `Localization.cpp`
+
+### Tests de non-régression clés
+
+Deux tests ciblent directement les bugs déjà rencontrés :
+
+- `REGRESSION_pas_de_fuite_gdi_sur_captures_repetees` : effectue 500 captures et vérifie que le nombre d'objets GDI du processus n'augmente pas de plus de 25. Avec l'ancien bug, on gagnait ~1 objet par capture jusqu'à saturer la limite Windows (~10 000).
+- `REGRESSION_fenetre_detruite_pendant_la_capture` : la fenêtre cible disparaît, l'application doit retourner une image vide sans planter.
+
+### Intégration continue
+
+Le workflow `.github/workflows/ci.yml` s'exécute sur chaque push et pull request :
+
+1. **static-checks** — vérifications statiques (rapide, sans compilation)
+2. **build-and-test** — compilation Debug et Release + `ctest`, puis publication de l'exécutable en artefact
+3. **smoke-test** — lance l'application 15 s, vérifie qu'elle démarre, affiche une fenêtre, ne fuit pas de handles et se ferme proprement
+
+### Ajouter un test
+
+```cpp
+#include "test_framework.h"
+#include "ImageCounter.h"
+
+TEST(mon_nouveau_test) {
+    CHECK(condition);
+    CHECK_EQ(valeur, attendu);
+    CHECK_NEAR(reel, attendu, 0.01);
+    CHECK_GT(a, b);
+}
+```
+
+Le test s'enregistre automatiquement. Ajouter le fichier à `TEST_SOURCES` dans `tests/CMakeLists.txt` s'il s'agit d'un nouveau fichier.
+
 ## Dépannage
+
+### La capture devient noire après un moment
+Ce problème a été corrigé. Il était dû à une fuite de ressources GDI. Assurez-vous d'utiliser la dernière version.
 
 ### PrintWindow échoue sur certaines applications
 Certaines applications (jeux DirectX, apps protégées) peuvent bloquer la capture. L'application utilise automatiquement BitBlt comme fallback si la fenêtre est visible.
@@ -204,6 +285,16 @@ Certaines applications (jeux DirectX, apps protégées) peuvent bloquer la captu
 - Assurez-vous que l'image de référence correspond exactement à ce qui apparaît
 - Utilisez "Capture rapide" pour capturer directement depuis la fenêtre cible
 
+## Changelog
+
+### Version actuelle
+- Multi-compteurs avec onglets
+- Raccourcis clavier globaux
+- Historique des détections avec export CSV
+- Thème sombre
+- Support multilingue (FR/EN)
+- Correction fuite GDI (capture stable sur longue durée)
+- Cooldown étendu jusqu'à 5 minutes
 
 ## Licence
 

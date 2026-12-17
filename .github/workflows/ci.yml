@@ -1,0 +1,113 @@
+name: Build & Tests
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  OPENCV_VERSION: "4.10.0"
+
+jobs:
+  # ==========================================================================
+  # Verifications statiques (rapides, sans compilation)
+  # ==========================================================================
+  static-checks:
+    name: Verifications statiques
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Analyse GDI + traductions
+        shell: pwsh
+        run: ./scripts/static-checks.ps1
+
+  # ==========================================================================
+  # Compilation + tests unitaires
+  # ==========================================================================
+  build-and-test:
+    name: Build & tests (${{ matrix.config }})
+    runs-on: windows-latest
+    needs: static-checks
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Debug, Release]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache OpenCV
+        id: cache-opencv
+        uses: actions/cache@v4
+        with:
+          path: C:\tools\opencv
+          key: opencv-${{ env.OPENCV_VERSION }}-windows
+
+      - name: Installer OpenCV
+        if: steps.cache-opencv.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: choco install opencv --version=${{ env.OPENCV_VERSION }} -y --no-progress
+
+      - name: Configurer l'environnement OpenCV
+        shell: pwsh
+        run: |
+          $base = "C:\tools\opencv\build"
+          echo "OpenCV_DIR=$base" >> $env:GITHUB_ENV
+          echo "$base\x64\vc16\bin" >> $env:GITHUB_PATH
+
+      - name: Configurer CMake
+        shell: pwsh
+        run: |
+          cmake -S . -B build -DBUILD_TESTS=ON -DOpenCV_DIR="$env:OpenCV_DIR"
+
+      - name: Compiler l'application
+        shell: pwsh
+        run: cmake --build build --config ${{ matrix.config }} --target ImageCounter
+
+      - name: Compiler les tests
+        shell: pwsh
+        run: cmake --build build --config ${{ matrix.config }} --target ImageCounterTests
+
+      - name: Executer les tests
+        shell: pwsh
+        working-directory: build
+        run: ctest -C ${{ matrix.config }} --output-on-failure --timeout 300
+
+      - name: Publier l'executable
+        if: matrix.config == 'Release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ImageCounter-windows
+          path: |
+            build/${{ matrix.config }}/ImageCounter.exe
+            build/${{ matrix.config }}/*.dll
+          if-no-files-found: warn
+
+      - name: Publier les logs de test en cas d'echec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-${{ matrix.config }}
+          path: build/Testing/**/*.log
+          if-no-files-found: ignore
+
+  # ==========================================================================
+  # Test de demarrage de l'application (smoke test)
+  # ==========================================================================
+  smoke-test:
+    name: Test de demarrage
+    runs-on: windows-latest
+    needs: build-and-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ImageCounter-windows
+          path: app
+
+      - name: Lancer l'application 15 secondes
+        shell: pwsh
+        run: ./scripts/smoke-test.ps1 -ExePath "app/ImageCounter.exe"
