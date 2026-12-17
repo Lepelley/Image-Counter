@@ -4,6 +4,7 @@
 #include "Timing.h"
 #include "Counting.h"
 
+#include <algorithm>
 #include <climits>
 #include <cwctype>
 #include <fstream>
@@ -243,6 +244,23 @@ bool writeFile(const std::wstring& path, const std::wstring& text) {
         return false;
     }
     return true;
+}
+
+std::wstring tabFilePath(const std::wstring& folder, int index) {
+    return folder + L"tab_" + std::to_wstring(index) + L".ini";
+}
+
+std::wstring tabImagePath(const std::wstring& folder, int index) {
+    return folder + L"tab_" + std::to_wstring(index) + L"_ref.png";
+}
+
+int removeTabFiles(const std::wstring& folder, int first, int last) {
+    int removed = 0;
+    for (int i = std::max(first, 0); i < last; ++i) {
+        if (DeleteFileW(tabFilePath(folder, i).c_str())) ++removed;
+        if (DeleteFileW(tabImagePath(folder, i).c_str())) ++removed;
+    }
+    return removed;
 }
 
 } // namespace SettingsFile

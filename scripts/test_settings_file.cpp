@@ -6,6 +6,7 @@
 #include "SettingsFile.h"
 #include "TextEncoding.h"
 #include "ImageFile.h"
+#include "TabNaming.h"
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -444,5 +445,66 @@ TEST(reglages_image_de_reference_dans_un_dossier_accentue) {
     CHECK_EQ(relue.rows, 20);
 
     DeleteFileW(chemin.c_str());
+    RemoveDirectoryW(dossier.c_str());
+}
+
+// ---------------------------------------------------------------------------
+// Noms et fichiers des onglets
+// ---------------------------------------------------------------------------
+
+// Regression : le nouvel onglet s'appelait "Compteur <nombre d'onglets + 1>". Apres la
+// suppression d'un onglet du milieu, il prenait le nom d'un onglet existant et
+// les deux partageaient le meme fichier de compteur.
+TEST(reglages_nom_d_un_nouvel_onglet_est_toujours_libre) {
+    using TabNaming::nextName;
+    CHECK(nextName({}) == L"Compteur 1");
+    CHECK(nextName({L"Compteur 1"}) == L"Compteur 2");
+    CHECK(nextName({L"Compteur 1", L"Compteur 2"}) == L"Compteur 3");
+    // "Compteur 2" supprime : 3 onglets restants, mais le numero 3 est deja pris
+    CHECK(nextName({L"Compteur 1", L"Compteur 3"}) == L"Compteur 2");
+    CHECK(nextName({L"Compteur 2", L"Compteur 3"}) == L"Compteur 1");
+    // Onglets renommes
+    CHECK(nextName({L"Boss", L"Compteur 2"}) == L"Compteur 1");
+    CHECK(nextName({L"Boss", L"Chasse"}) == L"Compteur 1");
+}
+
+TEST(reglages_noms_d_onglets_compares_sans_tenir_compte_de_la_casse) {
+    CHECK(TabNaming::sameName(L"Compteur 1", L"compteur 1"));
+    CHECK(TabNaming::sameName(L"\u00c9t\u00e9", L"\u00e9t\u00e9"));
+    CHECK(!TabNaming::sameName(L"Compteur 1", L"Compteur 2"));
+    CHECK(!TabNaming::sameName(L"Compteur", L"Compteur "));
+    CHECK(TabNaming::nextName({L"compteur 1"}) == L"Compteur 2");   // Compteur 1.txt serait le meme fichier
+}
+
+TEST(reglages_chemins_des_fichiers_d_onglet) {
+    CHECK(SettingsFile::tabFilePath(L"C:\\x\\", 3) == L"C:\\x\\tab_3.ini");
+    CHECK(SettingsFile::tabImagePath(L"C:\\x\\", 12) == L"C:\\x\\tab_12_ref.png");
+}
+
+TEST(reglages_fichiers_des_onglets_supprimes_sont_retires) {
+    wchar_t temp[MAX_PATH];
+    GetTempPathW(MAX_PATH, temp);
+    std::wstring dossier = std::wstring(temp) + L"imagecounter_test_onglets\\";
+    CreateDirectoryW(dossier.c_str(), nullptr);
+
+    for (int i = 0; i < 4; ++i) {
+        CHECK(SettingsFile::writeFile(SettingsFile::tabFilePath(dossier, i), L"Name=x"));
+        std::ofstream(SettingsFile::tabImagePath(dossier, i), std::ios::binary) << "png";
+    }
+
+    // Onglets 2 et 3 supprimes : leurs deux fichiers partent, ceux de 0 et 1 restent
+    CHECK_EQ(SettingsFile::removeTabFiles(dossier, 2, 4), 4);
+    CHECK(fichierExiste(SettingsFile::tabFilePath(dossier, 0)));
+    CHECK(fichierExiste(SettingsFile::tabImagePath(dossier, 1)));
+    CHECK(!fichierExiste(SettingsFile::tabFilePath(dossier, 2)));
+    CHECK(!fichierExiste(SettingsFile::tabImagePath(dossier, 3)));
+
+    // Deja supprimes, intervalle vide ou negatif : rien a faire, pas d'erreur
+    CHECK_EQ(SettingsFile::removeTabFiles(dossier, 2, 4), 0);
+    CHECK_EQ(SettingsFile::removeTabFiles(dossier, 3, 3), 0);
+    CHECK_EQ(SettingsFile::removeTabFiles(dossier, 5, 2), 0);
+    CHECK(fichierExiste(SettingsFile::tabFilePath(dossier, 1)));
+
+    SettingsFile::removeTabFiles(dossier, 0, 4);
     RemoveDirectoryW(dossier.c_str());
 }

@@ -57,6 +57,14 @@ TabSettings parseTab(const Values& values);
 std::wstring formatGeneral(const GeneralSettings& settings);
 std::wstring formatTab(const TabSettings& settings);
 
+// Fichiers d'un onglet. folder se termine par un antislash ("...\\ImageCounter\\").
+std::wstring tabFilePath(const std::wstring& folder, int index);    // tab_N.ini
+std::wstring tabImagePath(const std::wstring& folder, int index);   // tab_N_ref.png
+
+// Supprime les fichiers des onglets numerotes de first (inclus) a last (exclu) :
+// ceux d'onglets supprimes. Retourne le nombre de fichiers supprimes.
+int removeTabFiles(const std::wstring& folder, int first, int last);
+
 // Lit un fichier de reglages (UTF-8 avec BOM, ou ancien format sans BOM).
 // std::nullopt si le fichier est absent ou illisible.
 std::optional<std::wstring> readFile(const std::wstring& path);

@@ -379,6 +379,11 @@ private:
     void onTimer(HWND hwnd);
     void onHotkey(WPARAM wParam);
     void onDetection(int tabIndex, const DetectionResult& result, int counter);
+    // Index actuel d'un onglet (il change quand un onglet est supprime), -1 s'il n'existe plus
+    int tabIndexOf(const CounterTab* tab) const;
+    std::vector<std::wstring> tabNames() const;
+    // Branche la detection de l'onglet sur onDetection, quelle que soit sa position
+    void connectDetection(CounterTab* tab);
     
     // Hotkey global
     void registerHotkeys();
@@ -433,7 +438,10 @@ private:
     void loadAllSettings();
     std::wstring getSettingsFilePath();
     void saveTabSettings(CounterTab* tab, const std::wstring& basePath);
-    void loadTabSettings(CounterTab* tab, const std::wstring& basePath);
+    // Retourne false si le fichier de l'onglet n'existe pas (l'onglet garde ses valeurs par defaut)
+    bool loadTabSettings(CounterTab* tab, const std::wstring& basePath);
+    // Nombre d'onglets au dernier enregistrement : sert a supprimer les fichiers des onglets retires
+    int m_lastSavedTabCount = 0;
     
     // Utilitaires
    CounterTab* currentTab();

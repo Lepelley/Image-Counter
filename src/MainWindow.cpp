@@ -4,6 +4,7 @@
 #include "SettingsFile.h"
 #include "ImageFile.h"
 #include "Counting.h"
+#include "TabNaming.h"
 #include "SettingsDialog.h"
 #include <commdlg.h>
 #include <commctrl.h>
@@ -873,6 +874,28 @@ void MainWindow::onTimer(HWND hwnd) {
     }
 }
 
+int MainWindow::tabIndexOf(const CounterTab* tab) const {
+    for (size_t i = 0; i < m_tabs.size(); i++) {
+        if (m_tabs[i].get() == tab) return (int)i;
+    }
+    return -1;
+}
+
+std::vector<std::wstring> MainWindow::tabNames() const {
+    std::vector<std::wstring> names;
+    for (const auto& tab : m_tabs) names.push_back(tab->name);
+    return names;
+}
+
+void MainWindow::connectDetection(CounterTab* tab) {
+    // On retient l'onglet lui-meme, pas sa position : celle-ci change quand un onglet
+    // plus haut dans la liste est supprime (les detections allaient alors au mauvais onglet)
+    tab->detector->setDetectionCallback([this, tab](const DetectionResult& result, int counter) {
+        int index = tabIndexOf(tab);
+        if (index >= 0) onDetection(index, result, counter);
+    });
+}
+
 void MainWindow::onDetection(int tabIndex, const DetectionResult& result, int counter) {
     if (tabIndex < 0 || tabIndex >= (int)m_tabs.size()) return;
     
@@ -906,14 +929,11 @@ void MainWindow::onDetection(int tabIndex, const DetectionResult& result, int co
 void MainWindow::addNewTab() {
     auto tab = std::make_unique<CounterTab>();
     
-    int tabNum = (int)m_tabs.size() + 1;
-    tab->name = L"Compteur " + std::to_wstring(tabNum);
+    // Nom libre : le fichier du compteur porte ce nom, un doublon partagerait le fichier d'un autre onglet
+    tab->name = TabNaming::nextName(tabNames());
     
     // Configurer le callback
-    int tabIndex = (int)m_tabs.size();
-    tab->detector->setDetectionCallback([this, tabIndex](const DetectionResult& result, int counter) {
-        onDetection(tabIndex, result, counter);
-    });
+    connectDetection(tab.get());
     
     // Charger le compteur depuis le fichier s'il existe
     loadCounterFromFile(tab.get());
@@ -965,6 +985,9 @@ void MainWindow::removeCurrentTab() {
     
     TabCtrl_SetCurSel(m_tabControl, m_currentTabIndex);
     switchToTab(m_currentTabIndex);
+    
+    // Les raccourcis sont enregistres par position d'onglet : ils doivent suivre le decalage
+    registerHotkeys();
 }
 
 void MainWindow::switchToTab(int index) {
@@ -1683,6 +1706,17 @@ void MainWindow::saveAllSettings() {
         tabPath += L"tab_" + std::to_wstring(i) + L".ini";
         saveTabSettings(m_tabs[i].get(), tabPath);
     }
+    
+    // Onglets supprimes depuis le dernier enregistrement : leurs fichiers ne servent plus
+    std::wstring folder = settingsPath.substr(0, settingsPath.length() - 12);
+    if ((int)m_tabs.size() < m_lastSavedTabCount) {
+        for (int i = (int)m_tabs.size(); i < m_lastSavedTabCount; i++) {
+            m_lastSavedText.erase(SettingsFile::tabFilePath(folder, i));
+            m_lastSavedImage.erase(SettingsFile::tabImagePath(folder, i));
+        }
+        SettingsFile::removeTabFiles(folder, (int)m_tabs.size(), m_lastSavedTabCount);
+    }
+    m_lastSavedTabCount = (int)m_tabs.size();
 }
 
 void MainWindow::saveTabSettings(CounterTab* tab, const std::wstring& path) {
@@ -1766,13 +1800,17 @@ void MainWindow::loadAllSettings() {
         std::wstring tabPath = settingsPath.substr(0, settingsPath.length() - 12);
         tabPath += L"tab_" + std::to_wstring(i) + L".ini";
         
-        loadTabSettings(tab.get(), tabPath);
+        bool hasFile = loadTabSettings(tab.get(), tabPath);
+        
+        // Onglet sans fichier (ou sans nom) : nom libre, sinon plusieurs onglets partageraient "Compteur.txt"
+        if (!hasFile || tab->name == L"Compteur") {
+            if (TabNaming::isTaken(tabNames(), tab->name) || !hasFile) {
+                tab->name = TabNaming::nextName(tabNames());
+            }
+        }
         
         // Configurer le callback
-        int tabIndex = (int)m_tabs.size();
-        tab->detector->setDetectionCallback([this, tabIndex](const DetectionResult& result, int counter) {
-            onDetection(tabIndex, result, counter);
-        });
+        connectDetection(tab.get());
         
         // Charger le compteur
         loadCounterFromFile(tab.get());
@@ -1815,18 +1853,18 @@ void MainWindow::loadAllSettings() {
         switchToTab(currentTab);
     }
     
+    // Point de depart pour retirer plus tard les fichiers des onglets supprimes
+    m_lastSavedTabCount = (int)m_tabs.size();
+    
     // Enregistrer tous les raccourcis clavier
     registerHotkeys();
 }
 
-void MainWindow::loadTabSettings(CounterTab* tab, const std::wstring& path) {
-    if (!tab) return;
+bool MainWindow::loadTabSettings(CounterTab* tab, const std::wstring& path) {
+    if (!tab) return false;
     
     auto text = SettingsFile::readFile(path);
-    if (!text) {
-        tab->name = L"Compteur";
-        return;
-    }
+    if (!text) return false;
     
     // Lecture tolérante : une valeur invalide est remplacée par la valeur par défaut
     TabSettings settings = SettingsFile::parseTab(SettingsFile::parse(*text));
@@ -1845,6 +1883,7 @@ void MainWindow::loadTabSettings(CounterTab* tab, const std::wstring& path) {
     // Appliquer la configuration au détecteur
     tab->detector->setConfig(tab->config);
     tab->detector->setCaptureRegion(tab->region);
+    return true;
 }
 
 // ============================================================================
